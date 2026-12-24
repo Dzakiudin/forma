@@ -16,12 +16,12 @@ Every mechanism carries one label, which players can also see.
 | Label | Meaning | Parameters |
 |---|---|---|
 | **Evidence** | Direction and approximate size are supported by human research | 33 |
-| **Estimate** | The direction is supported; we calibrated the formula or the number | 45 |
-| **Assumption** | A design choice, because data are missing or not read yet | 81 |
-| **Simplification** | Known to be more complicated, kept simple on purpose | 18 |
+| **Estimate** | The direction is supported; we calibrated the formula or the number | 56 |
+| **Assumption** | A design choice, because data are missing or not read yet | 104 |
+| **Simplification** | Known to be more complicated, kept simple on purpose | 20 |
 
 1. A number without a label and reason, or an Evidence number without a source, stops the build.
-2. Before a number enters the code, we read the full text. If it is not accessible, only numbers in the abstract may be used. Of 108 sources, 16 have been read partly in full text and 92 as abstracts.
+2. Before a number enters the code, we read the full text. If it is not accessible, only numbers in the abstract may be used. Of 111 sources, 18 have been read in full text or in part, and 93 as abstracts.
 3. Results are shown as ranges where individuals differ.
 4. A validation target is written before a number is tuned.
 5. A mechanism that cannot be simulated honestly goes to [section 15](#15-deliberately-not-simulated).
@@ -32,7 +32,7 @@ The approach follows the ideas in MET-02: state the purpose, record versions, re
 
 | Scale | Step | What is calculated | Status |
 |---|---|---|---|
-| Repetition | 1/120 second | Bar path, joint loads, speed, failure | Planned for M3 |
+| Repetition | 1/120 second | Bar path, joint loads, speed, balance, failure | Squat in the code |
 | Session | Per set and rest period | Repetitions, fatigue, effective sets | In the code |
 | Day | One day | Body composition, muscle, strength, fitness, sleep | In the code |
 
@@ -144,7 +144,28 @@ skill(t) = 0.24·(1 − e^(−t/8)) + 0.27·(1 − e^(−t/45))        t = weeks
 
 Repetitions at a given load follow the table in STR-05: on average about 5 at 90% of 1RM and 15 at 70%, with large differences between people. The bench press and leg press have their own curves.
 
-**Planned for M3:** bar speed that drops near failure (STR-06, STR-07), sticking points calculated from joint loads and body proportions (STR-08, ANT-04), and balance from the centre of mass (BIO-01). One strength curve per joint will be a **Simplification**.
+### One squat, 120 times a second
+
+`core/src/lift.cpp` simulates one squat repetition by repetition. The day and session models decide how strong the lifter is. The squat model decides where the lift gets hard and why it ends.
+
+- **Posture.** A flat side view with shin, thigh and trunk. The trunk leans exactly as far as is needed to keep the weight over the middle of the foot, so longer thighs lead to more lean without a special rule (ANT-04).
+- **Difficulty.** Load and body segments create moments at the hip and knee. The harder joint decides. One constant strength per joint is a **Simplification**: real strength changes with the angle.
+- **Speed.** Force falls linearly with speed. Turning around quickly adds force that fades within about a tenth of a second.
+- **Fatigue in a set.** Strength falls so that the last repetition in the table above is as hard as a single maximum. A lift ends where the bar stops, not when a counter runs out.
+- **Balance.** An inverted pendulum with a pressure point that must stay under the foot (BIO-01). The reflexes, sway and steering strength are **Assumptions**.
+- **Bracing.** A loose trunk costs a few percent of strength. The size is an **Assumption**.
+
+Seven numbers were fitted together to published bar speeds: nine loads in 80 trained men (STR-10) and the last repetition of a three-repetition maximum (STR-11).
+
+| Check | Study | Model |
+|---|---|---|
+| Average speed at 40, 60, 80, 90 and 100% of 1RM (V-17) | 1.19, 0.95, 0.67, 0.50, 0.32 m/s | 1.19, 0.95, 0.68, 0.52, 0.29 m/s |
+| Slowest point of a last repetition (V-18) | 0.11 m/s at 24 cm | 0.14 m/s at 26 cm |
+| Extra trunk lean between bottom and slowest point (V-18) | 7.8 degrees | about 7 degrees |
+| Second speed peak (V-18) | 0.82 m/s | 1.00 m/s |
+| Length of that repetition (V-18) | 2.8 s | 2.1 s |
+
+These numbers were used for fitting, so this shows that the model can describe the studies. It is not an independent test. The model leaves the slow part too quickly, which is the clearest known error. The studies also measured young trained men, so other lifters are an extrapolation.
 
 ## 11. Recovery, sleep and soreness
 
@@ -198,7 +219,7 @@ FORMA has no "overtraining meter", because no single test identifies overtrainin
 | Full texts of HYP-01, HYP-03, CAR-03, STR-01 and NUT-02 | The same |
 | Measurement error of scales, tape measures and body fat devices | The same |
 | **Review by exercise physiologists and doctors** | The same |
-| Maximum joint strength at each angle | M3 |
+| Maximum joint strength at each angle; for now one constant per joint | M4 |
 | How fat storage differs between body regions and people | M4 |
 | Recovery time by type of injury | M5 |
 | Reference ranges for blood markers | Health check module |

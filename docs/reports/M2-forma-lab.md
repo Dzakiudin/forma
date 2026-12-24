@@ -10,7 +10,7 @@ Model version 2, December 2026.
 - Six questions: guess first, then see the answer, chart, causes, confidence and sources.
 - Your own character: sex, age, height, weight and body fat go into the simulation. Chest, waist, hips, arm and thigh only shape the figure. Bodies the model does not cover are refused with a reason.
 - Your own experiment: your character or five ready ones, up to four plans, up to five years, and a branch from any day.
-- All 177 parameters with label, range, reason and source.
+- All 213 parameters with label, range, reason and source.
 - Light and dark themes, reduced motion and full keyboard use.
 
 ## Answers to the six questions

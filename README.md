@@ -16,7 +16,7 @@ You coach one virtual person for weeks or years. Their body changes because of t
 | FORMA Lab, the browser app | First public prototype |
 | Playtests with real people | Not done yet |
 | Review by exercise scientists or doctors | Not done yet |
-| The 3D game in Unreal Engine 5 | Not started |
+| [One squat in Unreal Engine 5](game/README.md) | First playable prototype, not tested by players yet |
 
 ## What FORMA Lab does
 
@@ -24,7 +24,7 @@ You coach one virtual person for weeks or years. Their body changes because of t
 - **Six questions.** Guess first, then see the result, the reasons, the limits and the sources. For example: does four times the training give four times the muscle?
 - **Your own character.** Set sex, age, height, weight and body fat for the simulation, and chest, waist, hips, arm and thigh for the figure.
 - **Your own experiment.** Your character or five ready ones, up to four plans side by side, up to five years, and a new branch from any day.
-- **Open the model.** All 177 parameters with their plausible range, reason and source.
+- **Open the model.** All 213 parameters with their plausible range, reason and source.
 
 It is one HTML file. It has no account and no tracking, and it sends nothing you enter anywhere.
 
@@ -32,8 +32,8 @@ It is one HTML file. It has no account and no tracking, and it sends nothing you
 
 FORMA is an educational model. Its characters are virtual and adult, and the model is simplified. It cannot predict your body and does not replace a doctor or another professional.
 
-- 81 of the 177 parameters are our own assumptions. They are labelled as such.
-- Most of the 108 sources have only been read as abstracts.
+- 104 of the 213 parameters are our own assumptions. They are labelled as such.
+- Most of the 111 sources have only been read as abstracts.
 - Some targets from the literature are missed. They are listed in the [validation report](docs/reports/M1-validation.md).
 - The shape of the 3D body is an illustration. Muscle growth and fat mass come from the simulation. Where they sit on the body is drawn by hand, and tape measurements never enter the simulation.
 - By default the change in shape is drawn 3× larger than the model predicts, so that it can be seen. The page says so, and one button switches to real size.
@@ -75,9 +75,10 @@ The finished page is `build/lab/forma-lab.html`. You can open it with a double c
 | `core/` | The simulation: energy, muscle, strength, recovery, cardio, injury, and its tests |
 | `cli/` | Runs simulations without a screen |
 | `data/` | Every model parameter with its label, range and source |
+| `game/` | [One squat in Unreal Engine 5.9](game/README.md), driven by the same core |
 | `lab/` | FORMA Lab: TypeScript, three.js, WebAssembly bridge and tests |
 | `docs/` | [Game design](docs/01-GAME-DESIGN.md), [engine choice](docs/02-ENGINE-CHOICE.md), [science model](docs/03-SCIENCE-MODEL.md), [architecture](docs/04-ARCHITECTURE.md), [art direction](docs/05-ART-DIRECTION.md), [roadmap](docs/06-ROADMAP.md) |
-| `docs/research/` | [Evidence register](docs/research/evidence-register.md): 108 sources with DOI, population and limitations |
+| `docs/research/` | [Evidence register](docs/research/evidence-register.md): 111 sources with DOI, population and limitations |
 
 ## Licence
 

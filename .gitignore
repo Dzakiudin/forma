@@ -3,3 +3,17 @@ __pycache__/
 *.pyc
 .enola/
 node_modules/
+
+# Unreal
+game/Binaries/
+game/Intermediate/
+game/Saved/
+game/DerivedDataCache/
+game/Build/
+game/.vs/
+game/*.sln
+game/*.slnx
+game/.vsconfig
+
+# Personal editor settings
+game/Config/User*.ini

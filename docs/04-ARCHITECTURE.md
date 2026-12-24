@@ -14,7 +14,7 @@ One rule comes first: **the simulation does not know that graphics exist.**
             ┌───────▼───┐ ┌────▼─────┐ ┌▼─────────────┐
             │ forma_cli │ │ FORMA Lab│ │ 3D game      │
             │ mass runs │ │ WASM, TS │ │ Unreal       │
-            │           │ │ three.js │ │ (planned)    │
+            │           │ │ three.js │ │ (prototype)  │
             └───────────┘ └──────────┘ └──────────────┘
 ```
 
@@ -53,18 +53,26 @@ A change to the model raises `kModelVersion` and updates the hashes with an expl
 |---|---|
 | Unit | The energy balance closes to 1e-9 |
 | Property | More sets never lower the target size; mass is never negative |
-| Scientific validation | Targets V-01 to V-16 from the literature |
+| Scientific validation | Targets V-01 to V-19 from the literature |
 | Endurance | 10,000 random characters for 5 years without an impossible value |
-| Reproducibility | Identical hashes across compilers and platforms |
+| Reproducibility | Identical hashes across compilers and platforms; one fixed squat gives the same fingerprint in GCC, Clang, WebAssembly and inside Unreal (MSVC) |
 | Data and code rules | Labels and sources present; banned functions absent |
 | Browser | Keyboard only, 375-pixel screen, 200% text, damaged or blocked storage, no WebGL, reduced motion, no network requests |
 
 Compiler warnings count as errors. AddressSanitizer and UndefinedBehaviorSanitizer run through Clang.
 
-## 5. Planned: the 3D game
+## 5. The 3D game
 
-- The core becomes an Unreal plugin with a thin wrapper. Blueprints show things; they contain no physiology.
-- During a lift, the bar position comes from the simulation. Animation follows with inverse kinematics.
+The [squat prototype](../game/README.md) in Unreal Engine 5.9 follows these rules:
+
+- Unreal compiles the core sources from `core/` without changes. The game code contains no physiology.
+- The lift runs at 120 fixed steps per second, whatever the frame rate. The picture is drawn between two steps.
+- Bar position, trunk lean, hip and knee positions come from the simulation. Arms and legs follow with inverse kinematics. There are no animation files.
+- Trembling, breathing, sound and the closing camera are presentation. They read the effort of the simulation and never change it. The bend of the bar uses textbook beam bending and changes nothing either.
+- Materials, meshes and the level are built by a script, so they can be reviewed and rebuilt as text.
+
+Planned for later stages:
+
 - One body mesh with measured morphs per muscle group and fat region. The mesh volume must match the simulated mass within 5%.
 - Target: 60 frames per second at 1080p on a mid-range graphics card. **Not measured yet.**
 
