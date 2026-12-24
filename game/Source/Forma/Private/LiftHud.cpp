@@ -78,10 +78,12 @@ void SLiftHud::Construct(const FArguments& Args)
 	const auto Text = [S](FString FHudState::* Field, const FSlateFontInfo& F, const FLinearColor& C, float Wrap = 0) {
 		return SNew(STextBlock).Text_Lambda([S, Field] { return FText::FromString(S.Get()->*Field); }).Font(F).ColorAndOpacity(C).WrapTextAt(Wrap)
 			.Visibility_Lambda([S, Field] { return (S.Get()->*Field).IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; }); };
-	const auto Key = [S](const TCHAR* Board, const TCHAR* Pad, const TCHAR* Does) {
+	const auto Key = [S](const TCHAR* Board, const TCHAR* Pad, const TAttribute<FText>& Does) {
 		return SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(SBorder).BorderImage(Panel()).BorderBackgroundColor(Chalk).Padding(FMargin(9, 3))[SNew(STextBlock).Font(Font("Bold", 13)).ColorAndOpacity(FLinearColor(0.02f, 0.025f, 0.03f)).Text_Lambda([S, Board, Pad] { return FText::FromString(S->bPad ? Pad : Board); })]]
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(9, 0, 26, 0)[SNew(STextBlock).Font(Font("Regular", 14)).ColorAndOpacity(Chalk).Text(FText::FromString(Does))]; };
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(9, 0, 26, 0)[SNew(STextBlock).Font(Font("Regular", 14)).ColorAndOpacity(Chalk).Text(Does)]; };
+	const auto Fixed = [](const TCHAR* Word) { return TAttribute<FText>(FText::FromString(Word)); };
+	const auto Word = [S](FString FHudState::* Field) { return TAttribute<FText>::CreateLambda([S, Field] { return FText::FromString(S.Get()->*Field); }); };
 
 	ChildSlot[SNew(SOverlay)
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(44, 36)[SNew(SBorder).BorderImage(Panel()).BorderBackgroundColor(Steel).Padding(FMargin(20, 14)).Visibility(Show(&FHudState::bHints))[
@@ -93,11 +95,11 @@ void SLiftHud::Construct(const FArguments& Args)
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(0, 0, 0, 34)[SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 14)[SNew(SBox).Visibility(Show(&FHudState::bFeet))[SNew(SFeet).State(S)]]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[SNew(SBorder).BorderImage(Panel()).BorderBackgroundColor(Steel).Padding(FMargin(22, 12, 0, 12)).Visibility(Show(&FHudState::bHints))[SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().AutoWidth()[Key(TEXT("Space"), TEXT("LB"), TEXT("hold to brace"))]
-				+ SHorizontalBox::Slot().AutoWidth()[Key(TEXT("S"), TEXT("LT"), TEXT("hold to go down"))]
-				+ SHorizontalBox::Slot().AutoWidth()[Key(TEXT("W"), TEXT("RT"), TEXT("hold to stand up"))]
-				+ SHorizontalBox::Slot().AutoWidth()[Key(TEXT("A  D"), TEXT("Stick"), TEXT("heels, toes"))]
-				+ SHorizontalBox::Slot().AutoWidth()[Key(TEXT("R"), TEXT("B"), TEXT("rack"))]]]
+				+ SHorizontalBox::Slot().AutoWidth()[SNew(SBox).Visibility(Show(&FHudState::bStanding))[Key(TEXT("Space"), TEXT("LB"), Fixed(TEXT("hold to brace")))]]
+				+ SHorizontalBox::Slot().AutoWidth()[Key(TEXT("S"), TEXT("LT"), Word(&FHudState::Down))]
+				+ SHorizontalBox::Slot().AutoWidth()[Key(TEXT("W"), TEXT("RT"), Word(&FHudState::Up))]
+				+ SHorizontalBox::Slot().AutoWidth()[SNew(SBox).Visibility(Show(&FHudState::bStanding))[Key(TEXT("A  D"), TEXT("Stick"), Fixed(TEXT("heels, toes")))]]
+				+ SHorizontalBox::Slot().AutoWidth()[Key(TEXT("R"), TEXT("B"), Word(&FHudState::End))]]]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 10, 0, 0)[SNew(SBox).Visibility(Show(&FHudState::bHints))[Text(&FHudState::Footer, Font("Regular", 11), Quiet)]]]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Center).Padding(0, 0, 70, 0)[SNew(SBorder).BorderImage(Panel()).BorderBackgroundColor(Steel).Padding(FMargin(30, 26)).Visibility(Show(&FHudState::bCard))[
 			SNew(SBox).WidthOverride(440)[SNew(SVerticalBox)

@@ -30,7 +30,39 @@ namespace
 	constexpr int32 TestRepetitions = 3;
 	struct FBody { const TCHAR* Name; forma::Proportions Shape; };
 	// Same height and strength, different segment lengths; each stays inside the range the core accepts.
-	const FBody Bodies[] = {{TEXT("average build"), {1, 1, 1}}, {TEXT("short thighs, long back"), {0.92, 1.04, 1.06}}, {TEXT("long thighs, short back"), {1.08, 0.97, 0.95}}};
+	const FBody Bodies[] = {{TEXT("average build"), {1, 1, 1}}, {TEXT("short thighs, long back"), {0.92, 1.04, 1.06}}, {TEXT("long thighs, short back"), {1.08, 0.97, 0.95}}, {TEXT("long arms"), {1, 1, 1, 1.06}}};
+	// Words for each movement. Every number comes from the core.
+	struct FWords { const TCHAR *Cue, *Down, *Up, *End, *Above, *Failed; };
+	const FWords& Words(forma::Move Move)
+	{
+		static const FWords All[] = {
+			{TEXT("Brace.\nDown until the hips\nare below the knees.\nStand up."), TEXT("hold to go down"), TEXT("hold to stand up"), TEXT("rack"), TEXT("above the bottom"), TEXT("The safeties took the bar.")},
+			{TEXT("Brace.\nPush the floor away.\nStand tall.\nLower it to the floor."), TEXT("hold to lower"), TEXT("hold to pull"), TEXT("finish"), TEXT("off the floor"), TEXT("The bar went back to the floor.")},
+			{TEXT("Down to the chest.\nPress until the arms\nare straight."), TEXT("hold to lower"), TEXT("hold to press"), TEXT("rack"), TEXT("above the chest"), TEXT("The safeties took the bar.")},
+			{TEXT("Brace.\nPress overhead until\nthe arms are straight.\nBack to the shoulders."), TEXT("hold to lower"), TEXT("hold to press"), TEXT("finish"), TEXT("above the shoulders"), TEXT("The bar came back to the shoulders.")},
+			{TEXT("Brace.\nPull to the belly.\nThe back stays still.\nLower under control."), TEXT("hold to lower"), TEXT("hold to pull"), TEXT("finish"), TEXT("from the bottom"), TEXT("The bar went back down.")},
+			{TEXT("Hang.\nPull until the chin\nis over the bar.\nBack to straight arms."), TEXT("hold to go down"), TEXT("hold to pull up"), TEXT("let go"), TEXT("above the hang"), TEXT("You came back down to a hang.")},
+			{TEXT("Body in one line.\nDown to the floor.\nPush until the arms\nare straight."), TEXT("hold to go down"), TEXT("hold to push up"), TEXT("finish"), TEXT("above the bottom"), TEXT("You came down to the floor.")},
+			{TEXT("Straight arms.\nDown until the elbows\nare well bent.\nPush up."), TEXT("hold to go down"), TEXT("hold to push up"), TEXT("step off"), TEXT("above the bottom"), TEXT("You stepped off the bars.")}};
+		static_assert(UE_ARRAY_COUNT(All) == forma::kMoveCount);
+		return All[int32(Move)];
+	}
+	/// Where the camera looks (centimetres), from how far, and from which side.
+	struct FView { FVector Target; float Far, Yaw; };
+	FView ViewOf(forma::Move Move)
+	{
+		switch (Move)
+		{
+		case forma::Move::bench_press: return {FVector(12, 0, 70), 450, 50};
+		case forma::Move::overhead_press: return {FVector(-8, 0, 112), 590, 41};
+		case forma::Move::row: return {FVector(8, 0, 72), 470, 50};
+		case forma::Move::pull_up: return {FVector(-20, 0, 126), 620, 41};
+		case forma::Move::push_up: return {FVector(0, 0, 42), 400, 58};
+		case forma::Move::dip: return {FVector(0, 0, 110), 560, 48};
+		case forma::Move::deadlift: return {FVector(-8, 0, 80), 490, 41};
+		default: return {FVector(-14, 0, 91), 480, 41};
+		}
+	}
 	double Rounded(double Kg) { return FMath::Max(20.0, FMath::RoundToDouble(Kg / 2.5) * 2.5); }
 	FString Weight(double Kg) { return FMath::IsNearlyEqual(Kg, FMath::RoundToDouble(Kg)) ? FString::Printf(TEXT("%.0f kg"), Kg) : FString::Printf(TEXT("%.1f kg"), Kg); }
 }
@@ -55,6 +87,7 @@ void ALiftPawn::BeginPlay()
 	SetActorLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
 	Hud = MakeShared<FHudState>();
 	if (!Figure.Load()) { UE_LOG(LogForma, Error, TEXT("Content/Data/figure.bin is missing or damaged")); SetActorTickEnabled(false); return; }
+	Figure.SetHands(Move);
 	Figure.Attach(Skin);
 	Bar.Attach(this, Root, Shaft);
 	Skin->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Gym/M_Skin.M_Skin")));
@@ -66,6 +99,15 @@ void ALiftPawn::BeginPlay()
 		Part->SetupAttachment(Root); Part->SetCollisionEnabled(ECollisionEnabled::NoCollision); Part->RegisterComponent();
 		Safety.Add(Part);
 	}
+	const auto Equipment = [this](const TCHAR* Name) {
+		auto* Part = NewObject<UStaticMeshComponent>(this);
+		Part->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Gym/%s.%s"), Name, Name)));
+		Part->SetupAttachment(Root); Part->SetCollisionEnabled(ECollisionEnabled::NoCollision); Part->RegisterComponent();
+		return Part; };
+	BenchPad = Equipment(TEXT("SM_BenchPad")); BenchLegs = Equipment(TEXT("SM_BenchLegs"));
+	DipBars = Equipment(TEXT("SM_DipBars")); Chain = Equipment(TEXT("SM_BeltChain"));
+	// The model lies on the pad at the height the core uses; the pad itself is built 48 cm high.
+	for (UStaticMeshComponent* Part : {BenchPad.Get(), BenchLegs.Get()}) { Part->SetRelativeScale3D(FVector(1, 1, 0.917)); Part->SetRelativeLocation(FVector(18, 0, 0)); }
 	Chalk = NewObject<UTextRenderComponent>(this);
 	Chalk->SetupAttachment(Root); Chalk->RegisterComponent();
 	Chalk->SetHorizontalAlignment(EHTA_Left); Chalk->SetVerticalAlignment(EVRTA_TextTop);
@@ -83,8 +125,10 @@ void ALiftPawn::BeginPlay()
 		FParse::Value(Cmd, TEXT("FormaReps="), DemoReps);
 		FParse::Value(Cmd, TEXT("FormaLoad="), Kg);
 		FParse::Value(Cmd, TEXT("FormaBody="), Body);
-		Body = FMath::Clamp(Body, 0, 2);
+		Body = FMath::Clamp(Body, 0, 3);
 		bHelpBrace = true;
+		FString Wanted;
+		if (FParse::Value(Cmd, TEXT("FormaMove="), Wanted)) for (int32 I = 0; I < forma::kMoveCount; ++I) if (Wanted == UTF8_TO_TCHAR(forma::kMove[I].id)) { LoadFor.Add(I, Kg); Choose(forma::Move(I)); }
 	}
 	Prepare(Kg, false);
 	if (GEngine && GEngine->GameViewport) { SAssignNew(Widget, SLiftHud).State(Hud); GEngine->GameViewport->AddViewportWidgetContent(Widget.ToSharedRef()); }
@@ -114,20 +158,44 @@ float ALiftPawn::Held(std::initializer_list<FKey> Keys) const
 	return Most;
 }
 
+double ALiftPawn::Lightest() const { return Info().moves_body ? 0 : Move == forma::Move::deadlift ? 60 : 20; }
+double ALiftPawn::Step() const { return Info().moves_body ? 5 : Now.setup.one_rm_kg < 90 ? 5 : 10; }
+
+void ALiftPawn::Choose(forma::Move NewMove)
+{
+	LoadFor.FindOrAdd(int32(Move), Kg);
+	Move = NewMove;
+	Figure.SetHands(Move);
+	if (const double* Last = LoadFor.Find(int32(Move))) { Kg = *Last; return; }
+	// First time: about 70% of today's best single, or just the body.
+	const forma::LiftSetup U = forma::lift_setup(Session, Bodies[Body].Shape, 0, 0, 0, P, Move);
+	Kg = Info().moves_body ? 0 : FMath::Max(Lightest(), FMath::RoundToDouble(0.7 * U.one_rm_kg / 5) * 5);
+}
+
 void ALiftPawn::Prepare(double NewKg, bool bCovered)
 {
 	Kg = NewKg;
-	forma::LiftSetup U = forma::lift_setup(Session, Bodies[Body].Shape, Kg, Session.any_set ? RestSeconds : 0, forma::Seed(SetSeed), P);
+	LoadFor.Add(int32(Move), Kg);
+	forma::LiftSetup U = forma::lift_setup(Session, Bodies[Body].Shape, Kg, Session.any_set ? RestSeconds : 0, forma::Seed(SetSeed), P, Move);
 	U.help_balance = bHelpBalance;
 	U.help_brace = bHelpBrace;
 	const auto Made = forma::begin_lift(U, P);
 	if (!Made.ok()) { UE_LOG(LogForma, Error, TEXT("begin_lift refused the setup")); return; }
 	Now = Before = Made.value;
-	Bar.Load(Kg, bCovered);
+	Bar.Load(Kg, bCovered, Info().moves_body);
 	Stage = EStage::Ready; StageTime = 0; bRackAsked = false; Behind = 0;
 	// The safeties sit a hand's width below the lowest point of this body.
-	const forma::Posture Low = forma::posture(Now.setup.frame, Kg, 1, 0, P);
-	Bottom = 0.045;
+	const forma::Posture Low = forma::move_posture(Move, Now.setup.frame, Kg, 1, 0, P);
+	const bool bSquat = Move == forma::Move::squat, bBench = Info().support == forma::Support::bench;
+	Bottom = bSquat ? 0.045 : 0;
+	Offset = FVector3f(0, 0.0814f, 0);
+	if (bBench) Offset.Z = -Low.shoulder_x;
+	if (Info().support == forma::Support::floor) Offset.Z = -0.55f * Low.shoulder_x;
+	if (Move == forma::Move::pull_up) Offset = FVector3f(0, 2.22f, -0.26f);
+	if (Move == forma::Move::dip) Offset = FVector3f(0, 1.25f, 0);
+	BenchPad->SetVisibility(bBench); BenchLegs->SetVisibility(bBench); DipBars->SetVisibility(Move == forma::Move::dip);
+	Chain->SetVisibility(Info().support == forma::Support::hands && Kg > 0);
+	for (UStaticMeshComponent* Part : Safety) Part->SetVisibility(bSquat || bBench);
 	for (int32 I = 0; I < 2; ++I) Safety[I]->SetRelativeLocation(FVector(0, I ? 60 : -60, (Low.bar_y + 0.0814 - Bottom - 0.014) * 100));
 	Labels();
 }
@@ -136,15 +204,18 @@ void ALiftPawn::Labels()
 {
 	const TCHAR* On = TEXT("on"), *Off = TEXT("off");
 	const bool bTest = Trial >= 0;
-	Hud->Load = bTest ? TEXT("Hidden weight") : Weight(Kg);
+	const FWords& W = Words(Move);
+	const FString Name = UTF8_TO_TCHAR(Info().name);
+	Hud->Down = W.Down; Hud->Up = W.Up; Hud->End = W.End; Hud->bStanding = Info().support == forma::Support::feet;
+	Hud->Load = bTest ? TEXT("Hidden weight") : Info().moves_body ? (Kg > 0 ? Name + TEXT(" + ") + Weight(Kg) : Name) : Name + TEXT(", ") + Weight(Kg);
 	Hud->Person = FString::Printf(TEXT("%.0f cm, %.0f kg, two years of training, %s"), Figure.Height, Figure.Weight, bTest ? TEXT("body not shown") : Bodies[Body].Name);
 	Hud->Options = bTest ? FString::Printf(TEXT("Do up to %d repetitions, then answer.\nEsc: leave the test"), TestRepetitions)
-		: FString::Printf(TEXT("Left, Right: weight     1 2 3: body\nB: balance help %s     V: brace help %s     M: camera movement %s\nN: fresh start     T: blind test     Esc: quit"), bHelpBalance ? On : Off, bHelpBrace ? On : Off, bCalm ? Off : On);
+		: FString::Printf(TEXT("Q, E: movement     Left, Right: weight     1 2 3 4: body\nB: balance help %s     V: brace help %s     M: camera movement %s\nN: fresh start     T: blind test     Esc: quit"), bHelpBalance ? On : Off, bHelpBrace ? On : Off, bCalm ? Off : On);
 	Hud->Footer = TEXT("A model of an average trained adult with known limits. Not training or medical advice.");
 	Hud->Progress = bTest ? FString::Printf(TEXT("Blind test, set %d of %d"), Trial + 1, Test.Num()) : FString();
-	FString Board = TEXT("SQUAT\n");
+	FString Board = Name.ToUpper() + TEXT("\n");
 	for (int32 I = FMath::Max(0, Lines.Num() - 5); I < Lines.Num(); ++I) Board += Lines[I] + TEXT("\n");
-	Chalk->SetText(FText::FromString(Lines.Num() ? Board : TEXT("SQUAT\n\nBrace.\nDown until the hips\nare below the knees.\nStand up.")));
+	Chalk->SetText(FText::FromString(Lines.Num() ? Board : Name.ToUpper() + TEXT("\n\n") + W.Cue));
 }
 
 void ALiftPawn::StepBreath(float Seconds, bool bBrace)
@@ -199,24 +270,26 @@ void ALiftPawn::Demo(forma::LiftInput& In)
 	using forma::LiftPhase;
 	const float Down = Now.range_m > 0 ? 1 - Now.height_m / Now.range_m : 0;
 	In = {};
+	const bool bLow = Info().starts_low;
 	In.brace = StageTime > 0.4f || Now.phase != LiftPhase::standing;
 	In.steer = FMath::Clamp(-60 * (Now.sway_m + Now.sway_speed / 3), -1.0, 1.0);
 	if (Stage == EStage::Ready || Stage == EStage::Lifting)
 	{
 		if (Now.phase == LiftPhase::standing && Now.repetitions >= DemoReps) bRackAsked = true;
-		else if (Now.phase == LiftPhase::standing) In.lower = Clock > 2.5f && Now.brace > 0.95 ? 1 : 0;
+		else if (Now.phase == LiftPhase::standing) (bLow ? In.push : In.lower) = Clock > 2.5f && Now.brace > 0.95 ? 1 : 0;
 		else if (Now.phase == LiftPhase::lowering && Now.height_m > 0) In.lower = 1;
-		else In.push = 1;
+		else if (!(bLow && Now.repetitions >= DemoReps && Now.height_m <= 0)) In.push = 1;
 	}
 	if (Clock > 2.2f && Now.phase == LiftPhase::standing && Now.repetitions == 0 && Stage == EStage::Ready) Shot(TEXT("1_ready"));
-	if (Now.phase == LiftPhase::lowering && Down > 0.5f) Shot(TEXT("2_down"));
-	if (Now.phase == LiftPhase::rising && Now.height_m > 0.02) Shot(TEXT("3_bottom"));
-	if (Now.phase == LiftPhase::rising && Now.height_m > 0.24) Shot(TEXT("4_hard_part"));
+	if (Now.phase == LiftPhase::lowering && Down > 0.5f && !bLow) Shot(TEXT("2_down"));
+	if (Now.phase == LiftPhase::rising && Now.height_m > 0.02 && !bLow) Shot(TEXT("3_bottom"));
+	if (Now.phase == LiftPhase::rising && Down < 0.52f) Shot(TEXT("4_hard_part"));
+	if (Now.phase == LiftPhase::lowering && Down < 0.06f && bLow) Shot(TEXT("4_top"));
 	if (Stage == EStage::Falling && StageTime > 0.8f) Shot(TEXT("5_safeties"));
 	if (Stage == EStage::Card && StageTime > 1.2f) Shot(TEXT("6_card"));
 	if ((Stage == EStage::Card && StageTime > 2.2f) || Clock > 45)
 	{
-		UE_LOG(LogForma, Display, TEXT("FORMA_DEMO %s load=%.1f one_rm=%.1f reps=%d limit=%d mean_ms=%.2f worst_ms=%.1f bend_mm=%.1f"), *DemoName, Kg, Now.setup.one_rm_kg, Now.repetitions, int32(Now.limit), 1000 * DemoTime / FMath::Max(1.f, DemoFrames), 1000 * DemoWorst, 1000 * Bar.Bend());
+		UE_LOG(LogForma, Display, TEXT("FORMA_DEMO %s move=%s load=%.1f one_rm=%.1f reps=%d limit=%d mean_ms=%.2f worst_ms=%.1f bend_mm=%.1f"), *DemoName, UTF8_TO_TCHAR(Info().id), Kg, Now.setup.one_rm_kg, Now.repetitions, int32(Now.limit), 1000 * DemoTime / FMath::Max(1.f, DemoFrames), 1000 * DemoWorst, 1000 * Bar.Bend());
 		FPlatformMisc::RequestExit(false);
 	}
 }
@@ -245,26 +318,29 @@ void ALiftPawn::Tick(float Seconds)
 	{
 		if (Stage == EStage::Ready && Trial < 0)
 		{
-			const double Most = Rounded(Now.setup.one_rm_kg * 1.15 / 10) * 10;
+			const double Most = FMath::Max(Lightest(), FMath::CeilToDouble((Now.setup.one_rm_kg * 1.15 - Now.setup.body_kg) / 10) * 10);
 			double Want = Kg;
-			if (Pressed({EKeys::Right, EKeys::Gamepad_DPad_Right})) Want = FMath::Min(Kg + 10, Most);
-			if (Pressed({EKeys::Left, EKeys::Gamepad_DPad_Left})) Want = FMath::Max(20.0, Kg - 10);
+			if (Pressed({EKeys::Right, EKeys::Gamepad_DPad_Right})) Want = FMath::Min(Kg + Step(), Most);
+			if (Pressed({EKeys::Left, EKeys::Gamepad_DPad_Left})) Want = FMath::Max(Lightest(), Kg - Step());
 			int32 NewBody = Body;
 			if (Pressed({EKeys::One})) NewBody = 0;
 			if (Pressed({EKeys::Two})) NewBody = 1;
 			if (Pressed({EKeys::Three})) NewBody = 2;
-			if (Pressed({EKeys::Gamepad_DPad_Up})) NewBody = (Body + 1) % 3;
+			if (Pressed({EKeys::Four})) NewBody = 3;
+			if (Pressed({EKeys::Gamepad_DPad_Up})) NewBody = (Body + 1) % 4;
+			const int32 Turn = (Pressed({EKeys::E, EKeys::Gamepad_RightShoulder}) ? 1 : 0) - (Pressed({EKeys::Q, EKeys::Gamepad_DPad_Down}) ? 1 : 0);
+			if (Turn != 0) { Lines.Reset(); Choose(forma::Move((int32(Move) + Turn + forma::kMoveCount) % forma::kMoveCount)); Prepare(Kg, false); return; }
 			const bool bBalance = Pressed({EKeys::B, EKeys::Gamepad_FaceButton_Top}), bBraceHelp = Pressed({EKeys::V, EKeys::Gamepad_FaceButton_Left}), bFresh = Pressed({EKeys::N});
 			if (Pressed({EKeys::M})) { bCalm = !bCalm; Labels(); }
 			if (bBalance) bHelpBalance = !bHelpBalance;
 			if (bBraceHelp) bHelpBrace = !bHelpBrace;
 			if (bFresh) { Session = forma::begin_session(Session.character); Lines.Reset(); }
-			if (Want != Kg) Synth->Metal(0.8f, 1);
+			if (Want != Kg) Synth->Metal(Info().moves_body ? 0.4f : 0.8f, 1);
 			if (Want != Kg || NewBody != Body || bBalance || bBraceHelp || bFresh) { Body = NewBody; Prepare(Want, false); }
 			if (Pressed({EKeys::T, EKeys::Gamepad_Special_Right})) { StartTest(); return; }
 		}
 		if (Trial >= 0 && Pressed({EKeys::Escape})) { Trial = -1; Test.Reset(); Session = forma::begin_session(Session.character); Prepare(100, false); return; }
-		if (Stage == EStage::Ready && In.lower > 0) { Stage = EStage::Lifting; StageTime = 0; Hud->bHints = false; }
+		if (Stage == EStage::Ready && (Info().starts_low ? In.push : In.lower) > 0) { Stage = EStage::Lifting; StageTime = 0; Hud->bHints = false; }
 
 		Behind += Seconds;
 		while (Behind >= forma::kLiftStep && Stage != EStage::Falling)
@@ -274,8 +350,11 @@ void ALiftPawn::Tick(float Seconds)
 			forma::step_lift(Now, In, P);
 			const double Change = Now.speed - Before.speed;
 			Bar.Step(forma::kLiftStep, FMath::Clamp(Change / forma::kLiftStep, -30.0, 30.0));
-			if (Before.phase == forma::LiftPhase::lowering && Now.phase == forma::LiftPhase::rising) Synth->Metal(0.25f + 0.5f * Kg / 140, 0.96f);
-			if (Now.repetitions + Now.shallow > Before.repetitions + Before.shallow) Synth->Metal(0.35f + float(Before.speed) * 0.7f, 1.02f);
+			// Plates on the floor after each deadlift; bodyweight movements stay quiet.
+			if (Move == forma::Move::deadlift && Before.phase == forma::LiftPhase::lowering && Now.phase == forma::LiftPhase::standing) Synth->Thud(0.35f + 0.3f * float(Kg) / 140);
+			if (Info().moves_body) {}
+			else if (Before.phase == forma::LiftPhase::lowering && Now.phase == forma::LiftPhase::rising) Synth->Metal(0.25f + 0.5f * Kg / 140, 0.96f);
+			if (!Info().moves_body && Now.repetitions + Now.shallow > Before.repetitions + Before.shallow) Synth->Metal(0.35f + float(Before.speed) * 0.7f, 1.02f);
 			Behind -= forma::kLiftStep;
 			if (Now.phase == forma::LiftPhase::failed) { Stage = EStage::Falling; StageTime = 0; FallHeight = Before.height_m; FallSpeed = 0; }
 		}
@@ -289,7 +368,7 @@ void ALiftPawn::Tick(float Seconds)
 		{
 			FallSpeed = FMath::Min(FallSpeed + 3.2 * Seconds, 1.1);
 			FallHeight -= FallSpeed * Seconds;
-			if (FallHeight <= -Bottom) { FallHeight = -Bottom; Synth->Thud(FMath::Clamp(0.4f + float(FallSpeed) * 0.6f * float(Kg) / 120, 0.3f, 1.2f)); Bar.Step(forma::kLiftStep, 30); StageTime = 0; }
+			if (FallHeight <= -Bottom) { FallHeight = -Bottom; if (!Info().moves_body) Synth->Thud(FMath::Clamp(0.4f + float(FallSpeed) * 0.6f * float(Kg) / 120, 0.3f, 1.2f)); Bar.Step(forma::kLiftStep, 30); StageTime = 0; }
 			Bar.Step(FMath::Min(Seconds, 1.f / 60), 0);
 		}
 		else { Bar.Step(FMath::Min(Seconds, 1.f / 60), 0); if (StageTime > 1.4f) Finish(); }
@@ -297,7 +376,7 @@ void ALiftPawn::Tick(float Seconds)
 	else if (Stage == EStage::Card && StageTime > 0.6f)
 	{
 		if (bTestDone && Pressed({EKeys::O})) FPlatformProcess::ExploreFolder(*FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("BlindTest")));
-		if (Pressed({EKeys::Enter, EKeys::SpaceBar, EKeys::S, EKeys::Gamepad_FaceButton_Bottom})) { bTestDone = false; Hud->bCard = false; Hud->bHints = true; Prepare(Kg, false); }
+		if (Pressed({EKeys::Enter, EKeys::SpaceBar, EKeys::Gamepad_FaceButton_Bottom})) { bTestDone = false; Hud->bCard = false; Hud->bHints = true; Prepare(Kg, false); }
 	}
 	else if (Stage == EStage::Question && StageTime > 0.4f)
 	{
@@ -321,7 +400,7 @@ void ALiftPawn::Show(float Seconds)
 	}
 	float Sink = 0;
 	if (Stage == EStage::Falling) { View.height_m = FMath::Max(0.0, FallHeight); Sink = FMath::Max(0.0, -FallHeight); View.sway_m = FMath::Clamp(Now.sway_m, -0.05, 0.06); }
-	if (Stage == EStage::Card || Stage == EStage::Question) { View.height_m = View.range_m; View.sway_m = 0; }
+	if (Stage == EStage::Card || Stage == EStage::Question) { View.height_m = Info().starts_low ? 0 : View.range_m; View.sway_m = 0; }
 	forma::Posture Side = forma::lift_posture(View, P);
 	Side.hip_y -= Sink;
 
@@ -330,20 +409,27 @@ void ALiftPawn::Show(float Seconds)
 	Tremor += (Hard - Tremor) * (1 - FMath::Exp(-Seconds * 9));
 	FFigureLook Look;
 	Look.Breath = Breath; Look.Tremor = Tremor; Look.Time = Clock;
-	Look.Twist = 0.022f * Tremor * FMath::PerlinNoise1D(Clock * 1.9f);
-	Figure.Pose(Side, Now.setup.frame, P, Look);
-	Bar.Place(Figure.Bar(), Look.Twist, 0.012f * Tremor * FMath::PerlinNoise1D(Clock * 2.3f + 40));
+	Look.Twist = Info().moves_body ? 0.f : 0.022f * Tremor * FMath::PerlinNoise1D(Clock * 1.9f);
+	if (Move == forma::Move::squat) Figure.Pose(Side, Now.setup.frame, P, Look); else Figure.PoseMove(Move, Side, Now.setup.frame, P, Look, Offset);
+	if (Info().moves_body)
+	{
+		FVector3f Axis; const FVector3f At = Figure.Extra(Move, Axis);
+		Bar.PlaceOnBody(At, Axis);
+		Chain->SetRelativeLocation(FFigure::ToWorld(At + FVector3f(0, 0.34f, 0)));
+	}
+	else Bar.Place(Figure.Bar(), Look.Twist, 0.012f * Tremor * FMath::PerlinNoise1D(Clock * 2.3f + 40));
 
 	// Hip height, almost still. It only breathes, and closes in slightly when the bar gets stuck.
 	Orbit += (OrbitGoal - Orbit) * (1 - FMath::Exp(-Seconds * 8));
-	const float Quiet = bCalm ? 0.f : 1.f, Yaw = FMath::DegreesToRadians(41 + Orbit), Far = 480 - 26 * Tremor * Quiet;
-	const FVector Target(-14, 0, 91 + 0.5f * Breath * Quiet), Eye = Target + FVector(FMath::Cos(Yaw) * Far, FMath::Sin(Yaw) * Far, 6 + 0.35f * Tremor * Quiet * FMath::PerlinNoise1D(Clock * 11));
+	const FView From = ViewOf(Move);
+	const float Quiet = bCalm ? 0.f : 1.f, Yaw = FMath::DegreesToRadians(From.Yaw + Orbit), Far = From.Far - 26 * Tremor * Quiet;
+	const FVector Target = From.Target + FVector(0, 0, 0.5f * Breath * Quiet), Eye = Target + FVector(FMath::Cos(Yaw) * Far, FMath::Sin(Yaw) * Far, 6 + 0.35f * Tremor * Quiet * FMath::PerlinNoise1D(Clock * 11));
 	Camera->SetWorldLocationAndRotation(Eye, (Target - Eye).Rotation());
 	Camera->SetFieldOfView(43);
 	FPostProcessSettings& Post = Camera->PostProcessSettings;
 	Post.bOverride_VignetteIntensity = true; Post.VignetteIntensity = 0.35f + 0.45f * Tremor;
 
-	Hud->bFeet = (Stage == EStage::Lifting || Stage == EStage::Ready) && !bHelpBalance;
+	Hud->bFeet = (Stage == EStage::Lifting || Stage == EStage::Ready) && !bHelpBalance && Info().support == forma::Support::feet;
 	const auto Foot = [this](double X) { return float(X > 0 ? X / P.lift_toe_m : X / P.lift_heel_m); };
 	Hud->Pressure = Foot(Now.pressure_m); Hud->Centre = Foot(Now.sway_m);
 	if (auto* Player = Cast<APlayerController>(GetController()); Player && Tremor > 0.05f && Hud->bPad)
@@ -360,18 +446,21 @@ void ALiftPawn::Finish()
 	for (int32 I = 0; I < Total; ++I) Hud->Speeds.Add(Now.log[I].mean_speed);
 	Hud->Title = N == 1 ? TEXT("1 repetition") : FString::Printf(TEXT("%d repetitions"), N);
 	const double At = FMath::Max(0.0, Now.highest_m) * 100;
+	const FWords& W = Words(Move);
+	const auto GaveOut = [&](const TCHAR* What) { return At < 1 ? FString::Printf(TEXT("%s could not start the bar moving. %s"), What, W.Failed) : FString::Printf(TEXT("%s gave out %.0f cm %s. %s"), What, At, W.Above, W.Failed); };
 	FString Why;
 	switch (Now.limit)
 	{
-	case forma::LiftLimit::hips: Why = FString::Printf(TEXT("The hips gave out %.0f cm above the bottom. The safeties took the bar."), At); break;
-	case forma::LiftLimit::thighs: Why = FString::Printf(TEXT("The thighs gave out %.0f cm above the bottom. The safeties took the bar."), At); break;
-	case forma::LiftLimit::balance: Why = Now.sway_m > 0 ? TEXT("The weight went past the toes. The safeties took the bar.") : TEXT("The weight went past the heels. The safeties took the bar."); break;
-	case forma::LiftLimit::stopped: Why = TEXT("You left the bar on the safeties. That is what they are for."); break;
-	default: Why = Made.ok() ? (Made.value.reserve >= 0.75 ? FString::Printf(TEXT("Racked. The model estimates about %.0f more were possible."), Made.value.reserve) : TEXT("Racked. The model estimates that was close to the last one possible.")) : TEXT("Racked.");
+	case forma::LiftLimit::hips: Why = GaveOut(Move == forma::Move::deadlift ? TEXT("The hips and back") : TEXT("The hips")); break;
+	case forma::LiftLimit::thighs: Why = GaveOut(TEXT("The thighs")); break;
+	case forma::LiftLimit::arms: Why = GaveOut(Move == forma::Move::row || Move == forma::Move::pull_up ? TEXT("The back and arms") : Move == forma::Move::overhead_press ? TEXT("The shoulders and arms") : TEXT("The chest and arms")); break;
+	case forma::LiftLimit::balance: Why = FString(Now.sway_m > 0 ? TEXT("The weight went past the toes. ") : TEXT("The weight went past the heels. ")) + W.Failed; break;
+	case forma::LiftLimit::stopped: Why = Move == forma::Move::squat ? TEXT("You left the bar on the safeties. That is what they are for.") : FString(TEXT("You ended the set early. ")) + W.Failed; break;
+	default: Why = Made.ok() ? (Made.value.reserve >= 0.75 ? FString::Printf(TEXT("Set finished. The model estimates about %.0f more were possible."), Made.value.reserve) : TEXT("Set finished. The model estimates that was close to the last one possible.")) : TEXT("Set finished.");
 	}
 	if (Now.shallow > 0) Why += Now.shallow == 1 ? TEXT(" One more was too shallow to count.") : FString::Printf(TEXT(" %d more were too shallow to count."), Now.shallow);
 	Hud->Detail = Why;
-	if (Trial < 0) Lines.Add(FString::Printf(TEXT("%s x %d"), *Weight(Kg), N));
+	if (Trial < 0) Lines.Add(FString::Printf(TEXT("%s x %d"), Info().moves_body ? (Kg > 0 ? *(TEXT("+") + Weight(Kg)) : TEXT("body")) : *Weight(Kg), N));
 	Stage = EStage::Card; StageTime = 0; Hud->bCard = true; Hud->bHints = false;
 	Hud->Question = Hud->bPad ? TEXT("A: next set, after three minutes of rest") : TEXT("Enter: next set, after three minutes of rest");
 	if (auto* Player = Cast<APlayerController>(GetController()); Player && Player->PlayerCameraManager && !bCalm && Now.phase == forma::LiftPhase::failed) Player->PlayerCameraManager->StartCameraFade(1, 0, 0.7f, FLinearColor::Black);
@@ -391,6 +480,7 @@ void ALiftPawn::Finish()
 void ALiftPawn::StartTest()
 {
 	Test.Reset(); Answers.Reset();
+	Choose(forma::Move::squat);
 	FRandomStream Random(FPlatformTime::Cycles());
 	TArray<FTrial> Loads;
 	for (bool bHeavy : {false, false, true, true}) { FTrial T; T.Fraction = bHeavy ? 0.88 : 0.5; T.bHeavy = bHeavy; Loads.Add(T); }

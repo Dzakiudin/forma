@@ -101,7 +101,7 @@ TEST(deadlift_starts_on_the_floor) {
     LiftState s = begin_lift(plan(Move::deadlift, 1.1), P).value; CHECK(s.height_m == 0 && s.phase == LiftPhase::standing);
     for (int i = 0; i < 240; ++i) step_lift(s, {.lower = 1}, P);
     CHECK(s.phase == LiftPhase::standing);
-    CHECK(!repetition(s) && s.phase == LiftPhase::failed && s.repetitions == 0);
+    CHECK(!repetition(s) && s.phase == LiftPhase::failed && s.repetitions == 0); CHECK(s.limit == LiftLimit::hips);
     LiftSetup u = plan(Move::deadlift, .8, 6); u.help_balance = false; u.seed = 3; s = begin_lift(u, P).value;
     for (int i = 0; i < 1200; ++i) step_lift(s, {}, P);
     CHECK(s.sway_m == 0);

@@ -5,9 +5,9 @@
 
 struct FHudState
 {
-	bool bHints = true, bFeet = false, bCard = false, bQuestion = false, bPad = false;
+	bool bHints = true, bFeet = false, bCard = false, bQuestion = false, bPad = false, bStanding = true;
 	float Pressure = 0, Centre = 0;             // -1 heel, 1 toe
-	FString Load, Person, Options, Title, Detail, Footer, Question, Progress;
+	FString Load, Person, Options, Title, Detail, Footer, Question, Progress, Down, Up, End;
 	TArray<float> Speeds;                        // mean bar speed of each repetition
 	float Dim = 0;                               // darker edges near the limit
 };

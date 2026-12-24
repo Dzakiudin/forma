@@ -6,11 +6,22 @@ Each stage answers one expensive question, produces something usable and has a g
 |---|---|---|---|
 | **M1** Core | Can the physiology be trusted? | C++ library and [validation report](reports/M1-validation.md) | Done, with four known mismatches |
 | **M2** FORMA Lab | Is it interesting without a full 3D game? | [Browser app](https://dzakiudin.github.io/forma/) | Built; **needs 5–10 testers** |
-| **M3** One repetition | Does lifting feel heavy? | [Squat prototype in Unreal](../game/README.md) | Playable; **needs 10 testers** |
+| **M3** One repetition | Does lifting feel heavy? | [Prototype in Unreal](../game/README.md): eight movements, blind test with the squat | Playable; **needs 10 testers** |
 | **M4** A changing body | Is the change believable? | One body, from very lean to muscular and obese | Not started |
 | **M5** Vertical slice | Is this a good game? | One gym, six lifts, 12-week career | Not started |
 
 There are no dates. The pace depends on who joins.
+
+## Order of work in the Unreal version
+
+1. **Movements:** six barbell and pull-up lifts plus push-up and dip. Done as a first version.
+2. **A body that changes** with training, on screen.
+3. **Food, sleep and a "Why?" screen** that explains each result.
+4. **Polish:** face, hands, clothes, sound, the walk to the bar.
+5. **A 12-week career** with one meet.
+6. **A download for testers.** We do not package the game before the small version feels complete.
+
+Other sports follow in the order explained in [movements](07-MOVEMENTS.md): holds and skills, fitness racing, yoga, boxing, arm wrestling.
 
 ## Gates
 
@@ -25,12 +36,12 @@ There are no dates. The pace depends on who joins.
 ## Where help matters most now
 
 1. Expert review of the [science model](03-SCIENCE-MODEL.md) and its [open gaps](03-SCIENCE-MODEL.md#16-open-gaps).
-2. Honest testers for FORMA Lab and for the squat prototype.
+2. Honest testers for FORMA Lab and for the Unreal prototype.
 3. Testing on Firefox, Safari, phones and screen readers.
 4. Unreal developers, animators and artists who want to shape M3 and M4.
 
 ## After the vertical slice
 
-In rough order, and only with enough players, people and funding: more lifts, cardio and calisthenics; health checks and the educational substance module after expert review; sharing and replays; small co-op; more sports; a larger world.
+In rough order, and only with enough players, people and funding: the branches in [movements](07-MOVEMENTS.md); health checks and the educational substance module after expert review; sharing and replays; small co-op; more sports; a larger world.
 
 **Not promised without a team and funding:** an open world, large multiplayer, dozens of fully animated sports, or AAA visual quality across the whole game.

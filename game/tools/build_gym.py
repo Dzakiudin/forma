@@ -82,7 +82,7 @@ def surface(name, moving=False):
 
 
 def skin():
-    """Clothes are painted by position on the resting body, exactly as in FORMA Lab."""
+    """Clothes are painted by position on the resting body, as in FORMA Lab."""
     m = TOOLS.create_asset("M_Skin", G[:-1], unreal.Material, unreal.MaterialFactoryNew())
     a, b = node(m, unreal.MaterialExpressionTextureCoordinate, -900, 0, coordinate_index=0), node(m, unreal.MaterialExpressionTextureCoordinate, -900, 120, coordinate_index=1)
     tone = node(m, unreal.MaterialExpressionVectorParameter, -900, 260, parameter_name="Skin", default_value=linear("#b98f72"))
@@ -92,7 +92,8 @@ float x = abs(A.x), y = A.y, z = B.x, e = max(fwidth(y), 0.0006);
 float shorts = smoothstep(.700 - e, .700 + e, y) * (1 - smoothstep(1.034 - e, 1.034 + e, y)) * step(x, .25);
 float band = smoothstep(1.012 - e, 1.012 + e, y) * shorts;
 float hole = length(float2(x, (y - 1.505) * lerp(1.0, .72, smoothstep(-.03, .03, z))));
-float top = smoothstep(1.026 - e, 1.026 + e, y) * (1 - smoothstep(.170, .174, x)) * smoothstep(.090, .093, hole) * (1 - smoothstep(1.500 - e, 1.500 + e, y));
+float side = lerp(.222, .170, smoothstep(1.32, 1.40, y));      // wide enough for the back muscles, narrow at the arm hole
+float top = smoothstep(1.026 - e, 1.026 + e, y) * (1 - smoothstep(side, side + .004, x)) * smoothstep(.090, .093, hole) * (1 - smoothstep(1.500 - e, 1.500 + e, y));
 float shoe = 1 - smoothstep(.098 - e, .098 + e, y);
 float sock = (1 - smoothstep(.165 - e, .165 + e, y)) * (1 - shoe);
 float sole = 1 - smoothstep(.020 - e, .020 + e, y);
@@ -228,6 +229,23 @@ holes = asset(m, "SM_RackHoles", PAD)
 m = unreal.DynamicMesh()
 box(m, (112, 6, 7), at(-6, 0, -3.5)); box(m, (2.2, 6, 14), at(49, 0, 0)); box(m, (5, 9, 14), at(-62, 0, -3))
 asset(m, "SM_Safety", RACK)
+
+# Pull-up bar on the front of the rack: 32 mm thick, 222 cm above the floor. Dip bars: 53 cm apart, 125 cm high.
+m = unreal.DynamicMesh()
+rod(m, 1.6, 126, at(36, 0, 222, 0, 0, 90), 24)
+for y in (-60, 60):
+    box(m, (38, 5, 6), at(18, y, 219)); box(m, (3, 7, 12), at(36, y, 221))
+asset(m, "SM_PullBar", RACK)
+m = unreal.DynamicMesh()
+for y in (-1, 1):
+    rod(m, 1.6, 78, at(13, y * 26.7, 125, 90), 24)
+    box(m, (6, 6, 128), at(54, y * 34, 64)); box(m, (6, 14, 6), at(54, y * 28, 125)); box(m, (120, 6, 5), at(-4, y * 34, 2.5))
+box(m, (6, 66, 6), at(54, 0, 46)); box(m, (6, 66, 5), at(54, 0, 2.5))
+asset(m, "SM_DipBars", RACK)
+m = unreal.DynamicMesh()
+for y in (-1, 1):
+    rod(m, .35, 32, at(0, y * 5.5, -16, 0, 0, y * 18), 10)
+asset(m, "SM_BeltChain", STEEL)
 
 # A concrete block with four petal openings, repeated into a wall that the sun shines through.
 B, PETAL = 34.0, []

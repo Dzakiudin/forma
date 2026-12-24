@@ -21,10 +21,10 @@ namespace
 	constexpr FKind Kinds[] = {{25, .056f}, {20, .048f}, {15, .04f}, {10, .032f}, {5, .025f}, {2.5, .018f}, {1.25, .014f}};
 }
 
-TArray<double> FBarbell::PlatesFor(double Kg)
+TArray<double> FBarbell::PlatesFor(double Kg, bool bOnBody)
 {
 	TArray<double> Result;
-	double Side = (Kg - BarKg) / 2;
+	double Side = bOnBody ? Kg : (Kg - BarKg) / 2;
 	for (const FKind& K : Kinds) while (Side >= K.Kg - 1e-6) { Result.Add(K.Kg); Side -= K.Kg; }
 	return Result;
 }
@@ -80,11 +80,12 @@ void FBarbell::Attach(AActor* Owner, USceneComponent* Root, UDynamicMeshComponen
 	Shaft->SetMesh(MoveTemp(M));
 }
 
-void FBarbell::Load(double Kg, bool bHidden)
+void FBarbell::Load(double Kg, bool bHidden, bool bOnBody)
 {
+	Shaft->SetVisibility(!bOnBody);
 	for (FPlate& P : Plates) P.Part->DestroyComponent();
 	Plates.Reset();
-	const TArray<double> Real = PlatesFor(Kg);
+	const TArray<double> Real = PlatesFor(Kg, bOnBody);
 	EndMass = SleeveKg;
 	double Moment = SleeveKg * 0.87, X = SleeveStart;
 	for (double K : Real)
@@ -94,13 +95,14 @@ void FBarbell::Load(double Kg, bool bHidden)
 	}
 	LoadAt = Moment / EndMass;
 	const TArray<double> Shown = bHidden ? TArray<double>{0, 0, 0} : Real;
-	X = SleeveStart;
+	X = bOnBody ? 0 : SleeveStart;
 	for (double K : Shown)
 	{
 		const FKind* Kind = Algo::FindByPredicate(Kinds, [K](const FKind& Q) { return Q.Kg == K; });
 		const float Thick = Kind ? Kind->Thick : 0.06f;
 		for (float Side : {1.f, -1.f})
 		{
+			if (bOnBody && Side < 0) continue;
 			auto* Part = NewObject<UStaticMeshComponent>(Actor);
 			Part->SetStaticMesh(Mesh.FindRef(Key(K)));
 			Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -145,4 +147,10 @@ void FBarbell::Place(const FVector3f& Centre, float Twist, float Tilt)
 		const FVector Axis = FFigure::ToWorld((Across - FVector3f(0, Slope, 0)).GetSafeNormal()) / 100 * (P.X < 0 ? -1 : 1);
 		P.Part->SetRelativeLocationAndRotation(FFigure::ToWorld(At({P.X, 0, 0})), FRotationMatrix::MakeFromZX(Axis, FVector::UpVector).Rotator());
 	}
+}
+
+void FBarbell::PlaceOnBody(const FVector3f& At, const FVector3f& Axis)
+{
+	const FVector Way = FFigure::ToWorld(Axis) / 100;
+	for (const FPlate& P : Plates) P.Part->SetRelativeLocationAndRotation(FFigure::ToWorld(At - Axis * P.X), FRotationMatrix::MakeFromZX(Way, FMath::Abs(Way.Z) > 0.9 ? FVector::ForwardVector : FVector::UpVector).Rotator());
 }

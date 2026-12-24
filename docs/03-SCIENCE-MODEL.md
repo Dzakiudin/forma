@@ -17,11 +17,11 @@ Every mechanism carries one label, which players can also see.
 |---|---|---|
 | **Evidence** | Direction and approximate size are supported by human research | 33 |
 | **Estimate** | The direction is supported; we calibrated the formula or the number | 56 |
-| **Assumption** | A design choice, because data are missing or not read yet | 104 |
+| **Assumption** | A design choice, because data are missing or not read yet | 117 |
 | **Simplification** | Known to be more complicated, kept simple on purpose | 20 |
 
 1. A number without a label and reason, or an Evidence number without a source, stops the build.
-2. Before a number enters the code, we read the full text. If it is not accessible, only numbers in the abstract may be used. Of 111 sources, 18 have been read in full text or in part, and 93 as abstracts.
+2. Before a number enters the code, we read the full text. If it is not accessible, only numbers in the abstract may be used. Of 122 sources, 24 have been read in full text or in part, and 98 as abstracts.
 3. Results are shown as ranges where individuals differ.
 4. A validation target is written before a number is tuned.
 5. A mechanism that cannot be simulated honestly goes to [section 15](#15-deliberately-not-simulated).
@@ -167,6 +167,33 @@ Seven numbers were fitted together to published bar speeds: nine loads in 80 tra
 
 These numbers were used for fitting, so this shows that the model can describe the studies. It is not an independent test. The model leaves the slow part too quickly, which is the clearest known error. The studies also measured young trained men, so other lifters are an extrapolation.
 
+### Seven more movements
+
+`core/src/move.cpp` adds the deadlift, bench press, overhead press, barbell row, pull-up, push-up and dip. They use the same engine for speed, fatigue and failure. The squat gives exactly the same numbers as before.
+
+- **Deadlift.** Difficulty comes from the moment at the hip, as in the squat. The bar starts on the floor. Shin angle, shoulder position and hip height at the start are **Assumptions**; the order of knees first and hips later follows STR-14.
+- **Arm movements.** We found no usable strength curves for the whole arm, so one curve per movement says where in the range it is hardest. It is fitted to bar speeds. This is a **Simplification**.
+- **Body weight.** A pull-up or dip lifts the whole body, a **Simplification** because the forearms hardly move. In a push-up the load on the hands follows from the masses of the segments: 67% of body weight. STR-20 found more load in the low position than in the high one; the model uses one value.
+- **Push-up and dip strength** is taken from the bench press, with 10% more for the dip. This is an **Assumption** without a study behind it.
+
+| Check | Study | Model |
+|---|---|---|
+| Deadlift at 40, 60, 80, 90, 100% (V-20) | 1.02, 0.80, 0.57, 0.45 (STR-13), 0.24 m/s (STR-22) | 0.96, 0.82, 0.62, 0.47, 0.23 m/s |
+| Bench press at the same loads (V-21) | 1.09, 0.79, 0.49, 0.34, 0.19 m/s (STR-15) | 1.09, 0.80, 0.51, 0.34, 0.12 m/s |
+| Bench press at 1RM: slowest point (V-21) | 0.095 m/s at 50% of the range (STR-16) | 0.05 m/s at 43% |
+| Overhead press at the same loads (V-22) | 1.15, 0.82, 0.50, 0.35, 0.19 m/s (STR-17) | 1.12, 0.82, 0.53, 0.36, 0.13 m/s |
+| Overhead press at 1RM: slowest point (V-22) | 0.11 m/s at 46% (STR-17) | 0.04 m/s at 44% |
+| Row at the same loads (V-23) | 1.20, 0.95, 0.70, 0.58, 0.46 m/s (STR-18, lying on a bench) | 1.20, 0.96, 0.73, 0.60, 0.39 m/s |
+| Pull-up at 1RM (V-23) | 0.20 m/s (STR-19) | 0.15 m/s |
+| Range of a dip (V-24) | 0.35 m (STR-21) | 0.39 m |
+
+Again these are fits, not independent tests. **Known mismatches:**
+
+- A true maximum is too slow in every arm movement. Matching it would need several percent of spare strength at 1RM, and then sets no longer end where the repetition table says. We chose the correct number of repetitions. The tests allow 0.10 m/s here and 0.04 to 0.065 m/s at lighter loads.
+- The two deadlift studies disagree at 1RM: 0.33 m/s in STR-13 and 0.24 m/s in STR-22. The model sits at the lower one.
+- An average untrained man in the model cannot do a single push-up, pull-up or dip. For the push-up that is probably too pessimistic. It follows from the starting strength in the bench press and the assumption above.
+- Grip strength is missing, although it limits heavy deadlifts (STR-23).
+
 ## 11. Recovery, sleep and soreness
 
 | Mechanism | Design | Label and basis |
@@ -221,6 +248,7 @@ FORMA has no "overtraining meter", because no single test identifies overtrainin
 | **Review by exercise physiologists and doctors** | The same |
 | Maximum joint strength at each angle; for now one constant per joint | M4 |
 | How fat storage differs between body regions and people | M4 |
+| Strength curves of the arm movements, grip strength, and measured push-up and dip strength | M5 |
 | Recovery time by type of injury | M5 |
 | Reference ranges for blood markers | Health check module |
 | Effects of substances on blood lipids, liver, kidneys and fertility | Substance module |

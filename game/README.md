@@ -1,22 +1,25 @@
-# FORMA: one squat
+# FORMA: eight movements
 
-![The squat prototype: a lifter under a loaded barbell in a rack, with sunlight falling through a wall of concrete blocks](../docs/images/squat.jpg)
+![Six of the movements: deadlift, bench press, overhead press, pull-up, push-up and dip](../docs/images/movements.jpg)
 
-The first playable 3D piece of FORMA. One gym, one person, one barbell. It exists to answer one question: **does lifting feel heavy?**
+![The squat: a lifter under a loaded barbell in a rack, with sunlight falling through a wall of concrete blocks](../docs/images/squat.jpg)
 
-The person is not drawn from a table of game stats. They trained for two simulated years in the [FORMA core](../docs/03-SCIENCE-MODEL.md), and that gives them their strength, weight and muscle size. Every squat then runs through joint loads, balance and fatigue, 120 times a second. There is no stamina bar. Watch the bar speed, the breathing and the trembling.
+The first playable 3D piece of FORMA. One gym, one person, and eight movements: squat, deadlift, bench press, overhead press, barbell row, pull-up, push-up and dip. It exists to answer one question: **does lifting feel heavy?**
+
+The person is not drawn from a table of game stats. They trained for two simulated years in the [FORMA core](../docs/03-SCIENCE-MODEL.md), and that gives them their strength, weight and muscle size. Every repetition then runs through joint loads, balance and fatigue, 120 times a second. There is no stamina bar. Watch the bar speed, the breathing and the trembling.
 
 ## Controls
 
 | | Keyboard | Gamepad |
 |---|---|---|
-| Brace the trunk (hold) | Space | Left bumper |
-| Go down (hold) | S or down arrow | Left trigger |
-| Stand up (hold) | W or up arrow | Right trigger |
-| Weight towards heels, toes | A, D | Left stick |
-| Rack the bar; while under the bar: leave it on the safeties | R | B |
-| Change the weight | Left, right arrow | D-pad |
-| Change body proportions | 1, 2, 3 | D-pad up |
+| Choose the movement | Q, E | D-pad down, right bumper |
+| Brace the trunk (hold; standing lifts only) | Space | Left bumper |
+| Go down or lower the bar (hold) | S or down arrow | Left trigger |
+| Stand up, press or pull (hold) | W or up arrow | Right trigger |
+| Weight towards heels, toes (standing lifts only) | A, D | Left stick |
+| End the set; in the middle of a repetition: give up safely | R | B |
+| Change the weight, or add a plate to the body | Left, right arrow | D-pad |
+| Change body proportions | 1, 2, 3, 4 | D-pad up |
 | Balance help, brace help | B, V | Y, X |
 | Less camera movement | M | |
 | Turn the camera | Right mouse button | Right stick |
@@ -24,11 +27,11 @@ The person is not drawn from a table of game stats. They trained for two simulat
 | Blind test | T | Menu |
 | Quit (outside the editor) | Esc | |
 
-Go down until the hips are below the knees, then turn around at once. Pausing at the bottom costs strength. Failing is safe: the safeties take the bar.
+The deadlift, overhead press, row and pull-up start at the bottom, so begin with W. The others start at the top, so begin with S. In the squat, go down until the hips are below the knees and turn around at once; pausing at the bottom costs strength. Failing is safe in every movement.
 
 ## The blind test
 
-Press T. The weight is hidden and you do eight short sets. After each of the first four you say whether it was light or heavy. Then you compare two pairs of sets: in one pair the body proportions differ, in the other nothing changes. The answers stay on your computer. At the end, press O to open their folder.
+Press T. The test uses the squat. The weight is hidden and you do eight short sets. After each of the first four you say whether it was light or heavy. Then you compare two pairs of sets: in one pair the body proportions differ, in the other nothing changes. The answers stay on your computer. At the end, press O to open their folder.
 
 The prototype passes its [gate](../docs/06-ROADMAP.md#gates) when eight of ten people can tell light from heavy and notice the different body. **Nobody has done this test yet.**
 
@@ -52,8 +55,10 @@ The automation test `Forma.Core` checks that the game computes exactly the same 
 
 - **From the simulation:** strength, bar speed, trunk lean, where the lift gets hard, which joint gives out, balance, and the repetitions left.
 - **Presentation only:** trembling, breathing, sound, camera, and the bend of the bar. They follow the simulation and never change it.
+- **Hands:** the fingers close around the bar by geometry, not by a grip force. Weak grip never ends a set yet.
+- **Push-up and dip** borrow their strength from the bench press. See [the model and its mismatches](../docs/03-SCIENCE-MODEL.md#seven-more-movements).
 - **Known limits:** the view is flat, so knees caving in and twisting are not simulated. Each joint has one constant strength. The slow part of a hard repetition is shorter than in the [study we compared with](../docs/03-SCIENCE-MODEL.md#10-repetitions-and-failure).
-- The body has no face, fingers or cloth yet, and it does not walk to the rack. At the very bottom of a failed lift the knees look too pointed.
+- The body has no face, separate fingers or cloth yet, and it does not walk to the rack. At the very bottom of a failed lift the knees look too pointed.
 - Speed so far: about 14 ms per frame at 1600 × 900 on one mid-range graphics card, with single slower frames. Sound and gamepad have not been checked by a person.
 
 This is a model of an average trained adult. It is not training or medical advice.

@@ -66,7 +66,8 @@ put(fan_frame, WX - 5, fan_y, fan_z)
 turning = put(fan, WX - 2, fan_y, fan_z, name="Fan")
 turning.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE)
 turning.tags = ["Fan"]
-put(rack, -62); put(holes, -62)
+put(rack, -62); put(holes, -62); put(mesh("SM_PullBar"), -62)
+put(mesh("SM_DipBars"), 150, -330, 0, 160)
 for thing in (board, board_frame, sticks):
     put(thing, WX + 2, -2, 176)
 put(bench_pad, -60, -330, 0, 72); put(bench_leg, -60, -330, 0, 72)

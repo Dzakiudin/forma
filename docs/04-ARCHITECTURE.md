@@ -53,7 +53,7 @@ A change to the model raises `kModelVersion` and updates the hashes with an expl
 |---|---|
 | Unit | The energy balance closes to 1e-9 |
 | Property | More sets never lower the target size; mass is never negative |
-| Scientific validation | Targets V-01 to V-19 from the literature |
+| Scientific validation | Targets V-01 to V-24 from the literature |
 | Endurance | 10,000 random characters for 5 years without an impossible value |
 | Reproducibility | Identical hashes across compilers and platforms; one fixed squat gives the same fingerprint in GCC, Clang, WebAssembly and inside Unreal (MSVC) |
 | Data and code rules | Labels and sources present; banned functions absent |

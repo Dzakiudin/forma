@@ -228,7 +228,12 @@ void step_lift(LiftState& s, const LiftInput& in, const Params& p) {
         s.current.slowest_speed = kThousand;
         s.highest_m = s.height_m;
         s.stalled_seconds = 0;
-        s.harder = info(s.setup.move).drive == Drive::arms ? LiftLimit::arms : LiftLimit::thighs;
+        s.harder = LiftLimit::thighs;
+        if (info(s.setup.move).drive == Drive::arms) s.harder = LiftLimit::arms;
+        else if (r.low) {      // the bar may never leave the floor
+            const Posture first = lift_posture(s, p);
+            s.harder = first.hip_moment >= first.knee_moment / p.lift_knee_strength ? LiftLimit::hips : LiftLimit::thighs;
+        }
     } else if (s.phase == LiftPhase::rising && lower > 0) {
         s.phase = LiftPhase::lowering;
     }
