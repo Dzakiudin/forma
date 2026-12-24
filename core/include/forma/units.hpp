@@ -12,6 +12,7 @@ inline constexpr int kDaysPerWeek = 7;
 inline constexpr double kDaysPerYear = 365.25;
 inline constexpr double kHoursPerDay = 24;
 inline constexpr double kMinutesPerDay = 1440;
+inline constexpr double kGravity = 9.80665;       // m/s2
 inline constexpr double kTolerance = 1e-9;       // rounding to whole repetitions
 inline constexpr int kBisectSteps = 60;        // enough for double precision
 }  // namespace forma
