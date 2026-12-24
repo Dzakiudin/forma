@@ -34,7 +34,9 @@ Colours come from competition weight plates.
 
 ## 4. The first place
 
-One hall of 14 × 20 metres with block windows, roof lights and a green band of wall paint. Eight stations stand along the walls, each with a chalkboard, and the middle stays free to walk. Corners for conditioning, boxing, arm wrestling and floor work are furnished but wait for their simulation, and the game says so. The equipment is simple, well kept and enough.
+One hall of 60 × 44 metres, 7.6 metres high. It is clean and bright. Sun and sky come in through long roof lights, a band of windows under the roof and concrete block windows in the west wall; light tubes only fill in. Light, reflections and mirrors are ray traced on graphics cards that can do it.
+
+Each kind of training has its own area and its own floor: rubber tiles for lifting and machines, wood for yoga, a running track along the north wall, a canvas ring for boxing. The middle stays free to walk. Common equipment stands there two or more times. What waits for its simulation says so.
 
 ## 5. Movement and camera
 

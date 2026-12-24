@@ -101,8 +101,11 @@ void SLiftHud::Construct(const FArguments& Args)
 				+ SHorizontalBox::Slot().AutoWidth()[SNew(SBox).Visibility(Show(&FHudState::bStanding))[Key(TEXT("A  D"), TEXT("Stick"), Fixed(TEXT("heels, toes")))]]
 				+ SHorizontalBox::Slot().AutoWidth()[Key(TEXT("R"), TEXT("B"), Word(&FHudState::End))]]]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 10, 0, 0)[SNew(SBox).Visibility(Show(&FHudState::bHints))[Text(&FHudState::Footer, Font("Regular", 11), Quiet)]]]
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(36, 32)[SNew(SBorder).BorderImage(Panel()).BorderBackgroundColor(Steel).Padding(FMargin(18, 12)).Visibility(Show(&FHudState::bWalk))[Text(&FHudState::Areas, Font("Regular", 13), Chalk)]]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(0, 0, 0, 44)[SNew(SVerticalBox).Visibility(Show(&FHudState::bWalk))
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 12)[SNew(SBorder).BorderImage(Panel()).BorderBackgroundColor(Steel).Padding(FMargin(22, 12)).Visibility_Lambda([S] { return S->Prompt.IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })[Text(&FHudState::Prompt, Font("Bold", 20), Chalk)]]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 12)[SNew(SBorder).BorderImage(Panel()).BorderBackgroundColor(Steel).Padding(FMargin(22, 12)).Visibility_Lambda([S] { return S->Prompt.IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })[SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[Text(&FHudState::Prompt, Font("Bold", 20), Chalk)]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 3, 0, 0)[Text(&FHudState::Trains, Font("Regular", 14), Chalk)]]]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[SNew(SBorder).BorderImage(Panel()).BorderBackgroundColor(Steel).Padding(FMargin(22, 12, 0, 12))[SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().AutoWidth()[Key(TEXT("W A S D"), TEXT("Left stick"), Fixed(TEXT("walk")))]
 				+ SHorizontalBox::Slot().AutoWidth()[Key(TEXT("Mouse"), TEXT("Right stick"), Fixed(TEXT("look")))]

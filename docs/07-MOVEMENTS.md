@@ -57,6 +57,10 @@ Sled weights include the sled. Read on the official page on 24 December 2026.
 
 **Arm wrestling:** toproll, hook, press; wrist curl, pronation, supination, hammer curl, static table holds.
 
+## Machines in the hall
+
+The gym already shows equipment for these candidates. Next to its name the game lists the muscles it trains, for example "upper chest, front shoulder, triceps" for the incline bench. **These words are common textbook anatomy, not a result of our model and not a claim about size.** How much more one angle grows one part of a muscle is a separate question. It needs its own studies in the [evidence register](research/evidence-register.md) before the simulation may use it.
+
 ## About exercise databases
 
 Lists of names are facts, and we use several public ones to find gaps. Pictures, clips, animations and descriptions belong to their makers. Many of the well-known collections only allow use with a paid or written licence. **FORMA copies none of them.** Every movement here is posed from the simulation, which is also the only way the body can move differently when its proportions change.

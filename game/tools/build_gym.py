@@ -5,8 +5,15 @@ Run it with the project closed:
 Centimetres; the lifter stands at the origin and faces +X.
 """
 import math
+import os
 import random
+import sys
 import unreal
+
+TOOLS_AT = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "tools")
+sys.path.insert(0, TOOLS_AT)
+from plan import *
+BLOCK_SIZE = BLOCK
 
 G = "/Game/Gym/"
 PRIM, EDIT, BOOL = unreal.GeometryScript_Primitives, unreal.GeometryScript_MeshEdits, unreal.GeometryScript_MeshBooleans
@@ -72,10 +79,11 @@ def surface(name, moving=False):
     shade = custom(m, "return saturate(Colour.rgb * (1 + Grain * Noise));", unreal.CustomMaterialOutputType.CMOT_FLOAT3, ["Colour", "Grain", "Noise"], -500, -200)
     link(colour, shade, "Colour"); link(grain, shade, "Grain"); link(noise, shade, "Noise")
     end(shade, unreal.MaterialProperty.MP_BASE_COLOR)
-    r = custom(m, "return clamp(Rough + Uneven * Noise, 0.05, 1);", unreal.CustomMaterialOutputType.CMOT_FLOAT1, ["Rough", "Uneven", "Noise"], -500, 100)
+    r = custom(m, "return clamp(Rough + Uneven * Noise, 0, 1);", unreal.CustomMaterialOutputType.CMOT_FLOAT1, ["Rough", "Uneven", "Noise"], -500, 100)
     link(rough, r, "Rough"); link(uneven, r, "Uneven"); link(noise, r, "Noise")
     end(r, unreal.MaterialProperty.MP_ROUGHNESS)
     end(metal, unreal.MaterialProperty.MP_METALLIC)
+    m.set_editor_property("used_with_instanced_static_meshes", True)      # the floor tiles
     m.set_editor_property("has_pixel_animation", moving)      # points moved by code would smear otherwise
     MAT.recompile_material(m)
     return m
@@ -142,17 +150,25 @@ def paint(name, code, rough=.6, metal=0, grain=0, uneven=0, stretch=(1, 1, 1), p
 STEEL = paint("Steel", "#aeb4b6", .36, 1, 0, 0, parent=MOVING)
 RACK = paint("Rack", "#27323a", .42, .1, .08, .08, (.6, .6, .6))
 IRON = paint("Iron", "#3a4145", .55, .7, .15, .12, (1, 1, 1))
-WALL = paint("Wall", "#a8a597", .93, 0, .09, .05, (.06, .06, .06))
+WALL = paint("Wall", "#dddad1", .88, 0, .025, .03, (.06, .06, .06))
 BLOCK = paint("Block", "#b9ad97", .95, 0, .14, .04, (.25, .25, .25))
 RUBBER = paint("Rubber", "#2d3133", .88, 0, .5, .08, (1.6, 1.6, 1.6))
 WOOD = paint("Wood", "#9a7148", .52, 0, .34, .14, (.03, .5, .5))
 OAK = paint("Frame", "#5f4630", .6, 0, .3, .1, (.5, .06, .5))
 SLATE = paint("Slate", "#1f2b28", .92, 0, .22, .04, (.05, .05, .05))
-CEILING = paint("Ceiling", "#5a5e5f", .9, 0, .1, 0, (.05, .05, .05))
+CEILING = paint("Ceiling", "#d2d1cb", .9, 0, .03, 0, (.05, .05, .05))
 PAD = paint("Pad", "#1c2023", .5, 0, .06, .06, (1, 1, 1))
 TURF = paint("Turf", "#4c6a43", .97, 0, .5, 0, (2.5, 2.5, 2.5))
 CANVAS = paint("Canvas", "#7d3a2c", .7, 0, .12, .08, (.4, .4, .4))
 LINE = paint("Line", "#c9c7ba", .9, 0, .12)
+CONCRETE = paint("Concrete", "#aeada7", .3, 0, .035, .07, (.05, .05, .05))
+TRACK = paint("Track", "#a4503c", .9, 0, .3, 0, (2, 2, 2))
+FRAME = paint("Machine", "#cfd1cd", .34, 0, .02, .04)
+UPHOLSTERY = paint("Upholstery", "#2a2f33", .46, 0, .05, .06, (1, 1, 1))
+PLANK = paint("Plank", "#c09a6c", .42, 0, .22, .1, (.03, .5, .5))
+MIRROR = paint("Mirror", "#e4e8e8", 0, 1)
+LEAF = paint("Leaf", "#3f6b3a", .55, 0, .25, .1, (.3, .3, .3))
+POT = paint("Pot", "#d8d4c9", .7, 0, .05)
 ORANGE = paint("Strap", "#c8501c", .6)
 CHALK = paint("Chalk", "#dcdcd4", .95, 0, .1)
 PLATE = {25: paint("Plate25", "#a83227", .5, 0, .05, .06), 20: paint("Plate20", "#24568c", .5, 0, .05, .06), 15: paint("Plate15", "#cf9a2a", .5, 0, .05, .06), 10: paint("Plate10", "#2b6f45", .5, 0, .05, .06),
@@ -251,7 +267,7 @@ for y in (-1, 1):
 asset(m, "SM_BeltChain", STEEL)
 
 # A concrete block with four petal openings, repeated into a wall that the sun shines through.
-B, PETAL = 34.0, []
+B, PETAL = BLOCK_SIZE, []
 for k in range(9):
     t = k / 8
     PETAL.append(((1 - t) ** 2 * 2 + 2 * t * (1 - t) * 14.4 + t * t * 14.4, (1 - t) ** 2 * 2 + 2 * t * (1 - t) * 1.8 + t * t * 14.4))
@@ -264,8 +280,7 @@ for turn in range(4):
     # The polygon lies flat; turn it upright and around the middle of the block.
     lift = unreal.MathLibrary.compose_transforms(at(yaw=90 * turn), at(pitch=90))
     BOOL.apply_mesh_boolean(one, at(), tool, lift, unreal.GeometryScriptBooleanOperation.SUBTRACT, unreal.GeometryScriptMeshBooleanOptions())
-COLS, ROWS, Y0, Z0, WX = 12, 9, -86.0, 50.0, -300.0
-FY, FZ = 8, 5      # the exhaust fan takes three by three blocks
+Y0, Z0, WX, FY, FZ = BLOCK_Y, BLOCK_Z, X0, FAN_COL, FAN_ROW      # the exhaust fan takes three by three blocks
 m = unreal.DynamicMesh()
 for j in range(ROWS):
     for i in range(COLS):
@@ -288,57 +303,71 @@ for i in range(5):
 rod(m, 7.5, 9, at(pitch=90), 32)
 fan = asset(m, "SM_Fan", IRON)
 
-SIDE, FAR, TOP = 700.0, 1700.0, 460.0
-Y1, Z1 = Y0 - COLS * B, Z0 + ROWS * B
+# ---------- the hall ----------
+Y1, Z1, MID, LONG = Y0 - COLS * B, Z0 + ROWS * B, (X0 + X1) / 2, X1 - X0
 m = unreal.DynamicMesh()
-def wall(sx, sy, sz, x, y, z):
-    under = 12 if z == sz / 2 else 0      # reaches below the floor, so no light leaks in
-    box(m, (sx, sy, sz + under), at(x, y, z - under / 2), 0)
 
 
+def wall(sx, sy, low, high, x, y):
+    under = 12 if low == 0 else 0      # reaches below the floor, so no light leaks in
+    box(m, (sx, sy, high - low + under), at(x, y, (high + low - under) / 2), 0)
 
-SECOND = 614.0      # the block window is used twice, this far apart
-edges = [-SIDE, Y1, Y0, Y1 + SECOND, Y0 + SECOND, SIDE]
+
+edges = [-SIDE] + [e for shift in WINDOWS for e in (Y1 + shift, Y0 + shift)] + [SIDE]
 for a, b in zip(edges[::2], edges[1::2]):
-    wall(14, b - a, TOP, WX - 7, (a + b) / 2, TOP / 2)
-for y in ((Y0 + Y1) / 2, (Y0 + Y1) / 2 + SECOND):
-    wall(14, Y0 - Y1, Z0, WX - 7, y, Z0 / 2); wall(14, Y0 - Y1, TOP - Z1, WX - 7, y, (TOP + Z1) / 2)
-wall(FAR - WX, 14, TOP, (FAR + WX) / 2, -SIDE - 7, TOP / 2); wall(FAR - WX, 14, TOP, (FAR + WX) / 2, SIDE + 7, TOP / 2)
-wall(14, 2 * SIDE, TOP, FAR + 7, 0, TOP / 2)
+    wall(14, b - a, 0, SILL, X0 - 7, (a + b) / 2)
+for shift in WINDOWS:
+    wall(14, Y0 - Y1, 0, Z0, X0 - 7, (Y0 + Y1) / 2 + shift); wall(14, Y0 - Y1, Z1, SILL, X0 - 7, (Y0 + Y1) / 2 + shift)
+wall(14, 2 * SIDE, 0, SILL, X1 + 7, 0); wall(14, 2 * SIDE, HEAD, TOP, X1 + 7, 0); wall(14, 2 * SIDE, HEAD, TOP, X0 - 7, 0)
+for y in (-SIDE - 7, SIDE + 7):
+    wall(LONG, 14, 0, SILL, MID, y); wall(LONG, 14, HEAD, TOP, MID, y)
 walls = asset(m, "SM_Walls", WALL)
-# A band of wall paint at hip height, as in many neighbourhood halls.
 m = unreal.DynamicMesh()
-for y in (-1, 1):
-    box(m, (FAR - WX, 1, 118), at((FAR + WX) / 2, y * (SIDE - .4), 57), 0)
-box(m, (1, 2 * SIDE, 118), at(FAR - .4, 0, 57), 0); box(m, (1, 2 * SIDE, Z0), at(WX + .4, 0, Z0 / 2 - 1), 0)
-asset(m, "SM_WallBand", paint("Band", "#4f7a72", .7, 0, .1, .08, (.06, .06, .06)))
+for y in (-SIDE - 7, SIDE + 7):
+    for i in range(31):
+        box(m, (6, 12, HEAD - SILL), at(X0 + i * LONG / 30, y, (SILL + HEAD) / 2), 0)
+    box(m, (LONG, 10, 5), at(MID, y, SILL + 80), 0)
+for x in (X0 - 7, X1 + 7):
+    for i in range(23):
+        box(m, (12, 6, HEAD - SILL), at(x, -SIDE + i * SIDE / 11, (SILL + HEAD) / 2), 0)
+    box(m, (10, 2 * SIDE, 5), at(x, 0, SILL + 80), 0)
+asset(m, "SM_WindowBars", RACK)
 m = unreal.DynamicMesh()
-LIGHTS, HALF = (330.0, 780.0, 1230.0), 430.0      # roof lights: start in x, 90 cm wide
-edge = WX - 30
-for x in LIGHTS + (FAR + 30,):
+edge = X0 - 30
+for x in ROOF + [X1 + 30]:
     box(m, (x - edge, 2 * SIDE + 60, 12), at((x + edge) / 2, 0, TOP + 6), 0)
-    edge = x + 90
-for x in LIGHTS:
+    edge = x + ROOF_WIDE
+for x in ROOF:
     for y in (-1, 1):
-        box(m, (90, SIDE + 30 - HALF, 12), at(x + 45, y * (SIDE + 30 + HALF) / 2, TOP + 6), 0)
-ceiling = asset(m, "SM_Ceiling", CEILING)
+        box(m, (ROOF_WIDE, SIDE + 30 - ROOF_HALF, 12), at(x + ROOF_WIDE / 2, y * (SIDE + 30 + ROOF_HALF) / 2, TOP + 6), 0)
+asset(m, "SM_Ceiling", CEILING)
 m = unreal.DynamicMesh()
-for x in range(-180, int(FAR), 160):
-    if any(x - 8 < a + 90 and x + 8 > a for a in LIGHTS):
-        continue
-    box(m, (5, 2 * SIDE, 1), at(x, 0, TOP - 22), 0); box(m, (1, 2 * SIDE, 20), at(x, 0, TOP - 11), 0); box(m, (10, 2 * SIDE, 1), at(x, 0, TOP - 1), 0)
-for x in LIGHTS:
-    for e in (0, 90):
-        box(m, (4, 2 * HALF, 16), at(x + e, 0, TOP + 2), 0)
-    for i in range(11):
-        box(m, (90, 3, 5), at(x + 45, -HALF + i * HALF / 5, TOP + 6), 0)
-beams = asset(m, "SM_Beams", RACK)
+for x in ROOF:
+    for e in (0, ROOF_WIDE):
+        box(m, (5, 2 * ROOF_HALF, 26), at(x + e, 0, TOP + 2), 0)
+    for i in range(21):
+        box(m, (ROOF_WIDE, 4, 7), at(x + ROOF_WIDE / 2, -ROOF_HALF + i * ROOF_HALF / 10, TOP + 8), 0)
+asset(m, "SM_RoofBars", FRAME)
+m = unreal.DynamicMesh()       # one roof truss, spanning the hall
+for z in (TOP - 8, TOP - 78):
+    box(m, (10, 2 * SIDE, 8), at(0, 0, z), 0)
+for i in range(44):
+    y = -SIDE + 50 + i * 100
+    for e in (-1, 1):
+        a, b = unreal.Vector(0, y + e * 50, TOP - 10), unreal.Vector(0, y, TOP - 76)
+        PRIM.append_cylinder(m, options(), unreal.Transform(location=(a + b) * .5, rotation=unreal.MathLibrary.make_rot_from_z(b - a), scale=[1, 1, 1]), 2.4, (b - a).length(), 8, 0, True, MIDDLE)
+asset(m, "SM_Truss", FRAME)
+m = unreal.DynamicMesh(); box(m, (LONG + 28, 2 * SIDE + 28, 12), at(MID, 0, -8.6), 0); asset(m, "SM_Floor", CONCRETE)
 m = unreal.DynamicMesh()
-for i in range(22):
-    for j in range(15):
-        box(m, (93.6, 93.6, 2), at(WX + 47 + i * 94, -SIDE + 41 + j * 94.5, -2.6), .25)
-box(m, (FAR - WX, 2 * SIDE, 2), at((FAR + WX) / 2, 0, -5.4), 0)
-floor = asset(m, "SM_Floor", RUBBER)
+for i in range(2):
+    for j in range(2):
+        box(m, (99.6, 99.6, 2.4), at(-50 + i * 100, -50 + j * 100, -2.8), .25)
+asset(m, "SM_Tile", RUBBER)
+m = unreal.DynamicMesh()
+for i in range(10):
+    cut = random.choice((-40, 10, 45, -10))
+    box(m, (cut + 100, 19.8, 2), at((cut - 100) / 2, -90 + i * 20, -2.6), .12); box(m, (99.8 - cut, 19.8, 2), at((cut + 100.2) / 2, -90 + i * 20, -2.6), .12)
+asset(m, "SM_Planks", PLANK)
 m = unreal.DynamicMesh()
 for i in range(20):
     y = -133 + i * 14
@@ -497,13 +526,6 @@ for y in (-1, 1):
 box(m, (10, 78, 26), at(50, 0, 132, -22), 2)
 asset(m, "SM_Treadmill", RACK)
 box(r, (140, 50, 1.2), at(-22, 0, 14), .2); asset(r, "SM_TreadmillBelt", PAD)
-m = new(); box(m, (760, 140, 1.6), at(0, 0, -.8), .2); asset(m, "SM_Turf", TURF)
-m = new()
-for y in (-67, 67):
-    box(m, (760, 4, .3), at(0, y, .05), 0)
-for i in range(6):
-    box(m, (4, 130, .3), at(-370 + i * 148, 0, .05), 0)
-asset(m, "SM_TurfLines", LINE)
 m, r = new(), new()
 for y in (-1, 1):
     box(m, (104, 8, 6), at(0, y * 27, 3), 2); pipe(m, 2.2, (-36, y * 27, 5), (-36, y * 27, 98)); pipe(m, 1.6, (-36, y * 27, 60), (-6, y * 20, 9))
@@ -564,4 +586,5 @@ for x in (-18, 18):
     for y in (-18, 18):
         pipe(m, 1.7, (x * 1.1, y * 1.1, -1.4), (x, y, 42))
 asset(m, "SM_Chair", paint("Chair", "#3f6f8f", .45))
+exec(compile(open(os.path.join(TOOLS_AT, "build_machines.py"), encoding="utf8").read(), "build_machines.py", "exec"))      # uses the helpers above
 unreal.log("FORMA_GYM_DONE")
