@@ -60,6 +60,27 @@ def check_parameter(items, reg):
     return error
 
 
+MOVE_NUMBER = ("strength", "start", "hard_at", "end", "max_speed", "bounce", "margin", "braking", "near_x", "near_y", "far_x", "grip", "trunk_near", "trunk_far", "thigh", "shin")
+SUPPORT, DRIVE = ("feet", "bench", "hands", "floor"), ("legs", "back", "arms")
+
+
+def check_moves(move, lift, reg):
+    error, lift_ids = [], [g["id"] for g in lift["lift"]]
+    for m in move["move"]:
+        name = f"move {m['id']}"
+        error += check_base(name, m, reg)
+        if m["lift"] not in lift_ids or m["support"] not in SUPPORT or m["drive"] not in DRIVE:
+            error.append(f"{name}: unknown lift, support or drive")
+        if not all(number(m[k]) for k in MOVE_NUMBER) or not all(isinstance(m[k], bool) for k in ("starts_low", "moves_body")):
+            error.append(f"{name}: a number or a switch is missing")
+        elif not (min(m["strength"], m["max_speed"], m["braking"], m["start"], m["end"]) > 0 and 0 < m["hard_at"] < 1 and max(m["start"], m["end"]) <= 1
+                  and all(abs(m[k]) <= 1 for k in ("trunk_near", "trunk_far", "thigh", "shin"))):
+            error.append(f"{name}: a number is outside its range")
+    if len({m["id"] for m in move["move"]}) != len(move["move"]) or move["move"][0]["id"] != "squat":
+        error.append("moves: duplicate id, or the squat is not first")
+    return error
+
+
 def check_content(muscle, lift, mechanism, reg):
     error = []
     muscle_ids = [o["id"] for o in muscle["muscle"]]
@@ -99,12 +120,12 @@ def read_all(root):
     content = root / "data/content"
     reg = {e["id"]: e["access"] for e in read(root / "docs/research/evidence-register.json")["entries"]}
     return {"parameter": par, "muscle": read(content / "muscles.json"), "lift": read(content / "lifts.json"),
-            "mechanism": read(content / "mechanisms.json"), "register": reg}
+            "mechanism": read(content / "mechanisms.json"), "move": read(content / "moves.json"), "register": reg}
 
 
 def check_all(d):
     par = [{k: v for k, v in p.items() if k != "_group"} for p in d["parameter"]]
-    return check_parameter(par, d["register"]) + check_content(d["muscle"], d["lift"], d["mechanism"], d["register"])
+    return check_parameter(par, d["register"]) + check_content(d["muscle"], d["lift"], d["mechanism"], d["register"]) + check_moves(d["move"], d["lift"], d["register"])
 
 
 def text(s):
@@ -141,6 +162,18 @@ def make_header(d):
         role = ", ".join("2" if o["id"] in g["primary"] else "1" if o["id"] in g["assist"] else "0" for o in O)
         b.append(f"    {{{text(g['id'])}, {text(g['name'])}, {float(g['coefficient'])!r}, {float(g['body_share'])!r}, "
                  f"RepCurve::{g['curve']}, Region::{g['region']}, {{{role}}}}},")
+    V = d["move"]["move"]
+    b += ["}};", "", "/// A movement the player can do. Several movements may draw on the strength of one lift.",
+          "enum class Move {" + ", ".join(m["id"] for m in V) + "};", f"inline constexpr int kMoveCount = {len(V)};",
+          "enum class Support {" + ", ".join(SUPPORT) + "};", "enum class Drive {" + ", ".join(DRIVE) + "};",
+          "/// start, hard_at, end: how hard the bottom and the top are compared with the hardest height (a share of the range).",
+          "/// near, far: hands relative to the shoulders with bent and straight arms; lengths are shares of body height, angles are sines.",
+          "struct MoveInfo { const char* id; const char* name; Lift lift; Support support; Drive drive; bool starts_low; bool moves_body;",
+          "                     double " + ", ".join(MOVE_NUMBER) + "; };",
+          "inline constexpr std::array<MoveInfo, kMoveCount> kMove{{"]
+    for m in V:
+        b.append(f"    {{{text(m['id'])}, {text(m['name'])}, Lift::{m['lift']}, Support::{m['support']}, Drive::{m['drive']}, {str(m['starts_low']).lower()}, {str(m['moves_body']).lower()}, "
+                 + ", ".join(repr(float(m[k])) for k in MOVE_NUMBER) + "},")
     b += ["}};", "", "enum class Mechanism {" + ", ".join(m["id"] for m in M) + "};", f"inline constexpr int kMechanismCount = {len(M)};",
           "struct MechanismInfo { const char* id; Label label; const char* source; const char* explanation; };",
           "inline constexpr std::array<MechanismInfo, kMechanismCount> kMechanism{{"]
@@ -161,7 +194,7 @@ def main(arg):
         header = make_header(d)
         if not target.exists() or target.read_text(encoding="ascii") != header:
             target.write_text(header, encoding="ascii", newline="\n")
-    print(f"valid data: {len(d['parameter'])} parameters, {len(d['lift']['lift'])} lifts, {len(d['mechanism']['mechanism'])} mechanisms")
+    print(f"valid data: {len(d['parameter'])} parameters, {len(d['lift']['lift'])} lifts, {len(d['move']['move'])} movements, {len(d['mechanism']['mechanism'])} mechanisms")
     return 0
 
 

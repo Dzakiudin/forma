@@ -35,6 +35,19 @@
     {"id": "lift_steer_m", "value": 0.03, "unit": "m", "min": 0.01, "max": 0.08, "label": "Assumption", "source": [], "reason": "Largest shift of the pressure point the player can command."},
     {"id": "lift_neat_sway_m", "value": 0.02, "unit": "m", "min": 0, "max": 0.05, "label": "Assumption", "source": [], "reason": "Sway that still counts as neat."},
     {"id": "lift_rough_sway_m", "value": 0.08, "unit": "m", "min": 0.05, "max": 0.11, "label": "Assumption", "source": [], "reason": "Sway that counts as rough."},
-    {"id": "lift_quality_balance", "value": 0.6, "unit": "1", "min": 0, "max": 1, "label": "Assumption", "source": [], "reason": "Weight of balance in the technique score; the trunk gets the rest."}
+    {"id": "lift_quality_balance", "value": 0.6, "unit": "1", "min": 0, "max": 1, "label": "Assumption", "source": [], "reason": "Weight of balance in the technique score; the trunk gets the rest."},
+    {"id": "lift_trunk_share", "value": 0.286, "unit": "body height", "min": 0.25, "max": 0.32, "label": "Assumption", "source": ["ANT-04"], "reason": "Hip to shoulder joint; the proportion of the figure on screen, not measured in a study."},
+    {"id": "lift_upper_arm_share", "value": 0.18, "unit": "body height", "min": 0.15, "max": 0.2, "label": "Assumption", "source": ["ANT-04"], "reason": "Shoulder to elbow; a common drawing-board proportion, shortened slightly towards the figure on screen."},
+    {"id": "lift_forearm_share", "value": 0.175, "unit": "body height", "min": 0.15, "max": 0.2, "label": "Assumption", "source": ["ANT-04"], "reason": "Elbow to the middle of a closed hand; a common drawing-board proportion, shortened slightly towards the figure on screen."},
+    {"id": "lift_shoulder_half_share", "value": 0.107, "unit": "body height", "min": 0.09, "max": 0.13, "label": "Assumption", "source": [], "reason": "Half the distance between the shoulder joints of the figure on screen."},
+    {"id": "lift_ankle_share", "value": 0.0457, "unit": "body height", "min": 0.035, "max": 0.055, "label": "Assumption", "source": [], "reason": "Height of the ankle above the floor on the figure on screen."},
+    {"id": "lift_toe_rise_m", "value": 0.05, "unit": "m", "min": 0.02, "max": 0.09, "label": "Assumption", "source": [], "reason": "How much higher the ankle is in a push-up, with the weight on the toes."},
+    {"id": "lift_hand_rise_m", "value": 0.03, "unit": "m", "min": 0, "max": 0.05, "label": "Assumption", "source": [], "reason": "Middle of the hand above the floor in a push-up."},
+    {"id": "lift_bench_height_m", "value": 0.56, "unit": "m", "min": 0.45, "max": 0.65, "label": "Assumption", "source": [], "reason": "Height of the hip and shoulder joints above the floor on a 0.45 m bench."},
+    {"id": "lift_plate_radius_m", "value": 0.225, "unit": "m", "min": 0.2, "max": 0.23, "label": "Assumption", "source": [], "reason": "Radius of a full-size plate: how high the bar starts in a deadlift."},
+    {"id": "lift_pull_bar_near_m", "value": 0.085, "unit": "m", "min": 0.05, "max": 0.12, "label": "Assumption", "source": ["STR-14"], "reason": "Bar in front of the ankle on the floor: against the shin."},
+    {"id": "lift_pull_bar_far_m", "value": 0.11, "unit": "m", "min": 0.08, "max": 0.14, "label": "Assumption", "source": [], "reason": "Bar in front of the hip when standing: against the thigh."},
+    {"id": "lift_pull_lead_m", "value": 0.04, "unit": "m", "min": 0, "max": 0.1, "label": "Assumption", "source": ["STR-14"], "reason": "Shoulder joint in front of the bar on the floor."},
+    {"id": "lift_turn_tolerance_m", "value": 0.03, "unit": "m", "min": 0.01, "max": 0.06, "label": "Assumption", "source": [], "reason": "Distance from the bottom that still counts as the full range."}
   ]
 }

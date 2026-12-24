@@ -1,4 +1,4 @@
-// One squat: posture from balance, difficulty from joint loads, movement from what strength is left.
+// One movement: difficulty from joint loads or an arm curve, movement from what strength is left. Postures of the other lifts: move.cpp.
 #include "forma/lift.hpp"
 #include <algorithm>
 #include <cmath>
@@ -9,10 +9,38 @@
 namespace forma {
 namespace {
 
+const MoveInfo& info(Move m) { return kMove[static_cast<std::size_t>(m)]; }
+/// The squat keeps its fitted numbers in the parameters; the other movements bring their own.
+struct Rule { double max_speed, bounce, margin, braking; bool low, feet; };
+Rule rule(Move m, const Params& p) {
+    if (m == Move::squat) return {p.lift_max_speed, p.lift_bounce_share, p.lift_margin, p.lift_top_braking, false, true};
+    const MoveInfo& a = info(m);
+    return {a.max_speed, a.bounce, a.margin, a.braking, a.starts_low, a.support == Support::feet};
+}
+
 double other_side(double sine) { return det_sqrt(std::max(0.0, 1 - sine * sine)); }
 
 /// Joint load relative to hip strength 1; the harder joint decides.
 double demand(const Posture& a, const Params& p) { return std::max(a.hip_moment, a.knee_moment / p.lift_knee_strength); }
+
+/// Leg and back lifts are as hard as their joint loads. Arms get one curve over the height of the movement.
+double difficulty(const LiftSetup& u, const Posture& a, double height_share, const Params& p) {
+    const MoveInfo& m = info(u.move);
+    if (m.drive != Drive::arms) return demand(a, p);
+    const bool above = height_share > m.hard_at;
+    const double away = above ? (height_share - m.hard_at) / (1 - m.hard_at) : (m.hard_at - height_share) / m.hard_at;
+    return (u.load_kg + u.body_kg) * kGravity * (1 - (1 - (above ? m.end : m.start)) * away * away);
+}
+
+/// How bent the arms are at a depth: a pull brings hands and shoulders together at the top, a press at the bottom.
+double nearness(Move m, double depth) {
+    const bool pull = info(m).drive == Drive::arms && (info(m).near_y > 0) == info(m).moves_body;
+    return pull ? 1 - depth : depth;
+}
+Posture pose(const LiftSetup& u, double load_kg, double depth, double sway_m, const Params& p) {
+    return u.move == Move::squat ? posture(u.frame, load_kg, depth, sway_m, p) : move_posture(u.move, u.frame, load_kg, nearness(u.move, depth), sway_m, p);
+}
+double moving_height(Move m, const Posture& a) { return info(m).moves_body ? a.shoulder_y : a.bar_y; }
 
 double depth_at(int i) { return static_cast<double>(i) / (kDepthPoints - 1); }
 
@@ -20,9 +48,14 @@ LiftState loaded(const LiftSetup& setup, double load_kg, const Params& p) {
     LiftState s;
     s.setup = setup;
     s.setup.load_kg = load_kg;
-    const double lowest = posture(setup.frame, load_kg, 1, 0, p).bar_y;
-    for (int i = 0; i < kDepthPoints; ++i) s.table[static_cast<std::size_t>(i)] = posture(setup.frame, load_kg, depth_at(i), 0, p).bar_y - lowest;
+    const auto height = [&](double depth) { return moving_height(setup.move, pose(setup, load_kg, depth, 0, p)); };
+    const double lowest = height(1);
+    for (int i = 0; i < kDepthPoints; ++i) s.table[static_cast<std::size_t>(i)] = height(depth_at(i)) - lowest;
     s.range_m = s.height_m = s.table[0];
+    if (rule(setup.move, p).low) {
+        s.height_m = 0;
+        s.since_turn = kThousand;      // nothing to bounce off before the first repetition
+    }
     return s;
 }
 
@@ -34,7 +67,10 @@ double needed_strength(const LiftSetup& setup, double load_kg, const Params& p) 
     start.phase = LiftPhase::rising;
     start.height_m = 0;
     double low = 0, high = 0;
-    for (int i = 0; i < kDepthPoints; ++i) high = std::max(high, 2 * demand(posture(setup.frame, load_kg, depth_at(i), 0, p), p));
+    for (int i = 0; i < kDepthPoints; ++i) {
+        const Posture a = pose(setup, load_kg, depth_at(i), 0, p);
+        high = std::max(high, 2 * difficulty(start.setup, a, start.table[static_cast<std::size_t>(i)] / start.range_m, p));
+    }
     for (int i = 0; i < kLiftBisectSteps; ++i) {
         LiftState s = start;
         s.hip_strength = (low + high) / 2;
@@ -73,13 +109,13 @@ void step_balance(LiftState& s, const LiftInput& in, double centre_m, const Para
     if (ahead > p.lift_toe_m || ahead < -p.lift_heel_m) fail(s, LiftLimit::balance);
 }
 
-void finish_repetition(LiftState& s) {
+void finish_repetition(LiftState& s, const Params& p) {
     s.current.mean_speed = s.current.seconds > 0 ? s.range_m / s.current.seconds : 0;
     const auto i = static_cast<std::size_t>(s.repetitions + s.shallow);
     if (i < s.log.size()) s.log[i] = s.current;
     (s.current.deep ? s.repetitions : s.shallow) += 1;
     s.current = {};
-    s.phase = LiftPhase::standing;
+    s.phase = rule(s.setup.move, p).low ? LiftPhase::lowering : LiftPhase::standing;
     s.height_m = s.range_m;
     s.speed = 0;
     s.held_seconds = 0;
@@ -128,16 +164,23 @@ Result<LiftState> begin_lift(const LiftSetup& setup, const Params& p) {
     const Proportions& b = setup.frame.shape;
     if (!inside(setup.frame.height_cm, kLiftHeightMin, kLiftHeightMax)) return wrong("height_cm");
     if (!inside(setup.frame.weight_kg, kLiftWeightMin, kLiftWeightMax)) return wrong("weight_kg");
-    for (double x : {b.thigh, b.shank, b.back}) if (!inside(x, kLiftShapeMin, kLiftShapeMax)) return wrong("shape");
+    for (double x : {b.thigh, b.shank, b.back, b.arm}) if (!inside(x, kLiftShapeMin, kLiftShapeMax)) return wrong("shape");
+    if (static_cast<int>(setup.move) < 0 || static_cast<int>(setup.move) >= kMoveCount) return wrong("move");
     if (!inside(setup.load_kg, 0, kThousand)) return wrong("load_kg");
+    if (!inside(setup.body_kg, 0, kLiftWeightMax) || setup.load_kg + setup.body_kg <= 0) return wrong("body_kg");
     if (!inside(setup.one_rm_kg, 1, kThousand)) return wrong("one_rm_kg");
     if (!inside(setup.possible_repetitions, 1, kThousand)) return wrong("possible_repetitions");
     LiftState s = loaded(setup, setup.load_kg, p);
-    const double best = needed_strength(setup, setup.one_rm_kg, p);
-    s.hip_strength = best * (1 + p.lift_margin);
+    const Rule r = rule(setup.move, p);
+    LiftSetup heaviest = setup;
+    // The best single is the same body with more, or less, than its own weight to move.
+    if (setup.body_kg > 0) heaviest.body_kg = 0;
+    const double best = needed_strength(heaviest, setup.one_rm_kg, p);
+    s.hip_strength = best * (1 + r.margin);
     s.load_ratio = std::min(1.0, needed_strength(setup, setup.load_kg, p) / best);
     s.random = Random(setup.seed, Stream::Measure);
-    s.brace = setup.help_brace ? 1 : 0;
+    if (!r.feet) s.setup.help_balance = s.setup.help_brace = true;      // lying and hanging need neither
+    s.brace = s.setup.help_brace ? 1 : 0;
     return {s, Error::None, ""};
 }
 
@@ -148,12 +191,13 @@ double lift_depth(const LiftState& s) {
     return (static_cast<double>(i - 1) + part) / (kDepthPoints - 1);
 }
 
-Posture lift_posture(const LiftState& s, const Params& p) { return posture(s.setup.frame, s.setup.load_kg, lift_depth(s), s.sway_m, p); }
+Posture lift_posture(const LiftState& s, const Params& p) { return pose(s.setup, s.setup.load_kg, lift_depth(s), s.sway_m, p); }
 
 void step_lift(LiftState& s, const LiftInput& in, const Params& p) {
     if (s.phase == LiftPhase::failed) return;
     s.seconds += kLiftStep;
     if (in.stop) return fail(s, LiftLimit::stopped);
+    const Rule r = rule(s.setup.move, p);
     const double push = clamp(in.push, 0, 1), lower = push > 0 ? 0 : clamp(in.lower, 0, 1);
 
     if (s.setup.help_brace) s.brace = 1;
@@ -165,12 +209,15 @@ void step_lift(LiftState& s, const LiftInput& in, const Params& p) {
     const Posture a = lift_posture(s, p);
     s.strength = strength_after(s, p);
     const double available = s.hip_strength * s.strength * (1 - p.lift_brace_loss * (1 - s.brace));
-    s.effort = demand(a, p) / available;
-    if (!s.trial) step_balance(s, in, a.centre_y, p);
+    const double hard = difficulty(s.setup, a, s.height_m / s.range_m, p);
+    s.effort = hard < available * kThousand ? hard / available : kThousand;      // nothing left after a very long hold
+    // Before the bar leaves the floor or the shoulders there is nothing to balance.
+    if (!s.trial && r.feet && !(r.low && s.phase == LiftPhase::standing)) step_balance(s, in, a.centre_y, p);
     if (s.phase == LiftPhase::failed) return;
 
     if (s.phase == LiftPhase::standing) {
-        if (lower <= 0) return;
+        s.since_turn += r.low ? kLiftStep : 0;
+        if ((r.low ? push : lower) <= 0) return;
         s.phase = LiftPhase::lowering;
         s.current = {};
         s.current.brace = s.brace;
@@ -181,7 +228,7 @@ void step_lift(LiftState& s, const LiftInput& in, const Params& p) {
         s.current.slowest_speed = kThousand;
         s.highest_m = s.height_m;
         s.stalled_seconds = 0;
-        s.harder = LiftLimit::thighs;
+        s.harder = info(s.setup.move).drive == Drive::arms ? LiftLimit::arms : LiftLimit::thighs;
     } else if (s.phase == LiftPhase::rising && lower > 0) {
         s.phase = LiftPhase::lowering;
     }
@@ -195,12 +242,16 @@ void step_lift(LiftState& s, const LiftInput& in, const Params& p) {
         if (lower <= 0 || s.height_m <= 0) s.held_seconds += kLiftStep;
         // The extra force after turning around fades while the bar rests.
         s.since_turn = s.speed < -p.lift_lower_speed / 2 ? 0 : s.since_turn + kLiftStep;
+        if (r.low && s.height_m <= 0) {      // back on the floor, the shoulders or straight arms
+            s.phase = LiftPhase::standing;
+            s.held_seconds = 0;
+        }
     } else {
         s.since_turn += kLiftStep;
-        const double bounce = 1 + p.lift_bounce_share * det_exp(-s.since_turn / p.lift_bounce_tau_seconds);
-        const double force = push * bounce / s.effort * (1 - std::max(0.0, s.speed) / p.lift_max_speed);
+        const double bounce = 1 + r.bounce * det_exp(-s.since_turn / p.lift_bounce_tau_seconds);
+        const double force = push * bounce / s.effort * (1 - std::max(0.0, s.speed) / r.max_speed);
         const double left = std::max(0.0, s.range_m - s.height_m);
-        const double brake = (det_sqrt(2 * p.lift_top_braking * kGravity * left) - s.speed) / kLiftStep;
+        const double brake = (det_sqrt(2 * r.braking * kGravity * left) - s.speed) / kLiftStep;
         s.speed += clamp(std::min(kGravity * (force - 1), brake), -kGravity, kThousand) * kLiftStep;
         // A bar that is too heavy sinks slowly: the lifter still resists it.
         s.speed = std::max(s.speed, -p.lift_lower_speed / 2);
@@ -208,22 +259,22 @@ void step_lift(LiftState& s, const LiftInput& in, const Params& p) {
         if (s.height_m > s.highest_m + kLiftProgress) {
             s.highest_m = s.height_m;
             s.stalled_seconds = 0;
-            s.harder = a.hip_moment >= a.knee_moment / p.lift_knee_strength ? LiftLimit::hips : LiftLimit::thighs;
+            if (s.harder != LiftLimit::arms) s.harder = a.hip_moment >= a.knee_moment / p.lift_knee_strength ? LiftLimit::hips : LiftLimit::thighs;
         } else {
             s.stalled_seconds += push > 0 ? kLiftStep : 0;
         }
     }
-    if (s.current.deep || a.hip_y < a.knee_y) s.current.deep = true;
+    s.current.deep = s.current.deep || (s.setup.move == Move::squat ? a.hip_y < a.knee_y : s.height_m <= p.lift_turn_tolerance_m);
     s.height_m = clamp(s.height_m + s.speed * kLiftStep, 0, s.range_m);
     if (s.height_m <= 0) s.speed = std::max(0.0, s.speed);
 
     if (s.phase != LiftPhase::rising) return;
-    if (s.since_turn > p.lift_bounce_tau_seconds && s.height_m < s.range_m * (1 - p.lift_brace_loss) && s.speed < s.current.slowest_speed) {
+    if (s.since_turn > p.lift_bounce_tau_seconds && !(r.low && s.height_m < s.range_m * p.lift_brace_loss) && s.height_m < s.range_m * (1 - p.lift_brace_loss) && s.speed < s.current.slowest_speed) {
         s.current.slowest_speed = s.speed;
         s.current.slowest_height_m = s.height_m;
     }
     if (s.stalled_seconds > p.lift_stall_seconds) fail(s, s.harder);
-    else if (s.height_m >= s.range_m - kLiftTopTolerance) finish_repetition(s);
+    else if (s.height_m >= s.range_m - kLiftTopTolerance) finish_repetition(s, p);
 }
 
 double lift_quality(const LiftState& s, const Params& p) {
@@ -238,24 +289,29 @@ double lift_quality(const LiftState& s, const Params& p) {
     return count > 0 ? total / count : 1;
 }
 
-LiftSetup lift_setup(const SessionState& session, const Proportions& shape, double load_kg, double rest_seconds, Seed seed, const Params& p) {
+LiftSetup lift_setup(const SessionState& session, const Proportions& shape, double load_kg, double rest_seconds, Seed seed, const Params& p, Move move) {
     SessionState now = session;
     if (now.any_set) for (double& x : now.acute_fatigue) x *= det_exp(-rest_seconds / p.acute_fatigue_tau_seconds);
     LiftSetup u;
     u.frame = {now.character.height_cm, body_weight_kg(now.character, p), shape};
     u.load_kg = load_kg;
-    u.one_rm_kg = capacity_now_kg(now, Lift::squat, p);
-    const double fraction = load_kg / u.one_rm_kg;
-    u.possible_repetitions = fraction >= 1 ? 1 : std::max(1.0, repetition_max(kLift[static_cast<std::size_t>(Lift::squat)].curve, std::max(kSmallestLoad, fraction), now.character.talent.repetitions_z, p));
+    u.move = move;
+    u.body_kg = body_share(move, u.frame, p) * u.frame.weight_kg;
+    u.one_rm_kg = capacity_now_kg(now, info(move).lift, p) * info(move).strength;
+    const double fraction = (load_kg + u.body_kg) / u.one_rm_kg;
+    u.possible_repetitions = fraction >= 1 ? 1 : std::max(1.0, repetition_max(kLift[static_cast<std::size_t>(info(move).lift)].curve, std::max(kSmallestLoad, fraction), now.character.talent.repetitions_z, p));
     u.seed = seed;
     return u;
 }
 
 Result<SetResult> finish_lift(SessionState& session, const LiftState& s, double rest_seconds, const Params& p) {
-    const bool out_of_strength = s.limit == LiftLimit::hips || s.limit == LiftLimit::thighs;
+    const bool out_of_strength = s.limit == LiftLimit::hips || s.limit == LiftLimit::thighs || s.limit == LiftLimit::arms;
     // One more than was done tells the session that the set ended because strength ran out.
     const int target = s.repetitions + (out_of_strength ? 1 : 0);
-    return resolve_set(session, {Lift::squat, s.setup.load_kg, target, rest_seconds}, lift_quality(s, p), p);
+    // The session counts the load for the lift whose strength was used, without the body weight it adds itself.
+    const MoveInfo& m = info(s.setup.move);
+    const double load = (s.setup.load_kg + s.setup.body_kg) / m.strength - kLift[static_cast<std::size_t>(m.lift)].body_share * body_weight_kg(session.character, p);
+    return resolve_set(session, {m.lift, std::max(0.0, load), target, rest_seconds}, lift_quality(s, p), p);
 }
 
 }  // namespace forma
