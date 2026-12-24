@@ -7,7 +7,7 @@ import { Body, MUSCLE, type View } from './body.ts';
 export type Look = View;
 export type Figure = Look & { female: boolean; height: number; colour: string; letter: string };
 type Vec3 = [number, number, number];
-type Shot = { pos: Vec3; at: Vec3; shift: number; fov?: number };
+type Shot = { pos: Vec3; at: Vec3; shift: number; lift?: number };   // shift: to the side; lift: up, clear of the text on a phone
 
 const PLATES: Record<number, { r: number; t: number; colour: string }> = {
   25: { r: 0.225, t: 0.056, colour: '#b93a2b' }, 20: { r: 0.225, t: 0.048, colour: '#2a66a8' }, 15: { r: 0.225, t: 0.04, colour: '#d9a52f' }, 10: { r: 0.225, t: 0.032, colour: '#2e7a4c' },
@@ -217,7 +217,7 @@ export class Stage {
     const x = (this.#span[0] + this.#span[1]) / 2, far = (this.#span[1] - this.#span[0]) / (narrow ? 1.76 * Math.tan((21 * Math.PI) / 180) : 1.0 * Math.tan((17 * Math.PI) / 180)) / this.#cam.aspect;
     // Hero, thighs from the side, 100 discs, the whole room, the chalkboard.
     return narrow
-      ? [{ pos: [-2.0, 1.25, 5.0], at: [0, 0.62, 0], shift: 0 }, { pos: [3.2, 1.0, 1.9], at: [0, 0.45, 0], shift: 0 }, { pos: [x + 0.2, 2.1, HUNDRED.z + far], at: [x, 0.5 - far * 0.13, 0], shift: 0 }, { pos: [2.6, 2.3, 7.2], at: [1.2, 0.8, -1], shift: 0 }, { pos: [-2.35, 1.6, 1.6], at: [-2.35, 1.15, -2.7], shift: 0 }]
+      ? [{ pos: [-2.5, 1.3, 6.3], at: [0, 0.95, 0], shift: 0, lift: 0.225 }, { pos: [4.6, 1.2, 3.0], at: [0, 0.85, 0], shift: 0, lift: 0.225 }, { pos: [x + 0.2, 2.1, HUNDRED.z + far], at: [x, 0.5 - far * 0.13, 0], shift: 0 }, { pos: [2.6, 2.3, 7.2], at: [1.2, 0.8, -1], shift: 0 }, { pos: [-2.35, 1.6, 1.6], at: [-2.35, 1.15, -2.7], shift: 0 }]
       : [{ pos: [-1.75, 1.22, 3.75], at: [0, 0.98, 0], shift: 0.21 }, { pos: [2.55, 0.82, 1.45], at: [0, 0.78, -0.05], shift: -0.2 }, { pos: [x + 0.2, 1.5, HUNDRED.z + far], at: [x, 0.5, 0], shift: 0.22 }, { pos: [3.4, 2.5, 7.4], at: [2.2, 1.15, -1], shift: 0.2 }, { pos: [-1.95, 1.62, 0.75], at: [-2.3, 1.62, -2.7], shift: 0.23 }];
   }
   #tick(now: number) {
@@ -230,7 +230,7 @@ export class Stage {
       const shots = this.#shots(narrow), i = clamp(Math.floor(this.#scroll), 0, shots.length - 2), f = ease(clamp(this.#scroll - i)), a = shots[i], b = shots[i + 1], mix = (p: Vec3, q: Vec3) => new THREE.Vector3(...p).lerp(new THREE.Vector3(...q), f);
       const pos = mix(a.pos, b.pos), at = mix(a.at, b.at); if (i === 0) pos.addScaledVector(new THREE.Vector3(0.6, 0.1, 1.1), Math.sin(f * Math.PI)); if (i === 1) pos.addScaledVector(new THREE.Vector3(0, 0.4, 2), Math.sin(f * Math.PI));
       const side = new THREE.Vector3().subVectors(at, pos).cross(new THREE.Vector3(0, 1, 0)).normalize(); pos.addScaledVector(side, this.#ptr.x * 0.32 + (calm ? 0 : Math.sin(this.#time * 0.23) * 0.05)); pos.y += -this.#ptr.y * 0.16 + (calm ? 0 : Math.sin(this.#time * 0.31) * 0.025);
-      this.#cam.fov = narrow ? 42 : 34; this.#cam.position.copy(pos); this.#cam.lookAt(at); const shift = a.shift + (b.shift - a.shift) * f; this.#cam.setViewOffset(w, h, -shift * w, 0, w, h);
+      this.#cam.fov = narrow ? 42 : 34; this.#cam.position.copy(pos); this.#cam.lookAt(at); const shift = a.shift + (b.shift - a.shift) * f; const lift = (a.lift ?? 0) + ((b.lift ?? 0) - (a.lift ?? 0)) * f; this.#cam.setViewOffset(w, h, -shift * w, lift * h, w, h);
       // One squat: down in 1.6 s, up in 1.4 s, then a pause.
       const c = this.#time % 4.2, s = calm ? 0.62 : c < 1.6 ? ease(c / 1.6) : c < 3 ? 1 - ease((c - 1.6) / 1.4) : 0; this.#lifter.motion(dt); this.#lifter.pose(s, true, this.#time); this.#bar.group.position.copy(this.#lifter.bar);
       if (this.#hundred) {
