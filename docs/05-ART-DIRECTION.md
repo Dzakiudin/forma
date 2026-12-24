@@ -27,7 +27,7 @@ Colours come from competition weight plates.
 
 ## 3. Bodies
 
-- **Realistic, not caricature.** The planned game takes its proportions and volume from the simulation. The current Lab body is a simple illustration.
+- **Realistic, not caricature.** The planned game takes its proportions and volume from the simulation. The current Lab body is a simple illustration. If a change is drawn larger than the model predicts, the screen says by how much and offers real size.
 - **Every body is shown with respect.** Lean, heavy and muscular bodies get the same light, pose and camera.
 - **Change is slow.** Players notice it over months, not days.
 - **Clothing and skin** cover a wide range from the start, including a sports hijab and skin from very light to very dark.

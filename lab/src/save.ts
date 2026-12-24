@@ -1,5 +1,5 @@
 // The only place that touches browser storage. No data leaves the computer.
-export type Cache = { version: 1; theme: 'system' | 'light' | 'dark'; motion: 'system' | 'full' | 'reduced'; level: 'simple' | 'coach' | 'lab'; understood: boolean; opened: string[]; sandbox: unknown };
+export type Cache = { version: 1; theme: 'system' | 'light' | 'dark'; motion: 'system' | 'full' | 'reduced'; level: 'simple' | 'coach' | 'lab'; understood: boolean; opened: string[]; sandbox: unknown; character: unknown };
 export const KEY = 'forma-lab';
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 const choose = <T,>(x: unknown, list: readonly T[], default_: T): T => (list.includes(x as T) ? (x as T) : default_);
@@ -17,6 +17,7 @@ export function restore(store: Store | null): Cache {
     understood: x.understood === true,
     opened: Array.isArray(x.opened) ? x.opened.filter((s: unknown) => typeof s === 'string').slice(0, 20) : [],
     sandbox: x.sandbox ?? null,
+    character: x.character ?? null,
   };
 }
 export function save(store: Store | null, s: Cache): boolean {

@@ -1,11 +1,11 @@
 // The 3D stage: a small tropical gym with a breeze-block wall. One canvas is shared by the home page and the experiment page.
-// Everything that carries meaning (plates, muscle size and colour, the 100 discs, the chalkboard) is set from simulation output.
+// Everything that carries meaning (plates, body shape, the 100 discs, the chalkboard) is set from simulation output.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { Body, MUSCLE, type View } from './body.ts';
+import { Body, fitBuild, measure, tapeGap, type View } from './body.ts';
 
 export type Look = View;
-export type Figure = Look & { female: boolean; height: number; colour: string; letter: string };
+export type Figure = Look & { colour: string; letter: string };
 type Vec3 = [number, number, number];
 type Shot = { pos: Vec3; at: Vec3; shift: number; lift?: number };   // shift: to the side; lift: up, clear of the text on a phone
 
@@ -96,7 +96,7 @@ export class Stage {
     this.#scene.fog = new THREE.Fog('#fff', 7, 22); this.#scene.background = new THREE.Color();
     const steel = new THREE.MeshStandardMaterial({ color: '#aab2b5', roughness: 0.3, metalness: 0.95 });
     this.#room(steel); this.#bar = new Barbell(steel); this.#home.add(this.#bar.group);
-    this.#lifter = new Body(false, '#b93a2b'); this.#home.add(this.#lifter.group); this.#scene.add(this.#home, this.#compare); this.#compare.visible = false;
+    this.#lifter = new Body(false); this.#home.add(this.#lifter.group); this.#scene.add(this.#home, this.#compare); this.#compare.visible = false;
     this.#watch = new IntersectionObserver((e) => { this.#seen = e.at(-1)!.isIntersecting; this.wake(); }); this.#watch.observe(this.canvas);
     this.#size = new ResizeObserver(() => { this.#fit(); this.wake(); }); this.#size.observe(this.canvas);
     document.addEventListener('visibilitychange', () => this.wake());
@@ -171,13 +171,17 @@ export class Stage {
       c.fillStyle = '#26332e'; c.fillRect(0, 0, 1024, 666);
       for (let i = 0; i < 46; i++) { c.strokeStyle = `rgba(225,235,228,${rand() * 0.045})`; c.lineWidth = 18 + rand() * 60; c.beginPath(); c.moveTo(rand() * 1024, rand() * 666); c.lineTo(rand() * 1024, rand() * 666); c.stroke(); }
       c.fillStyle = 'rgba(240,244,238,.93)'; c.textBaseline = 'middle';
-      lines.forEach((l, i) => { let px = i === 0 ? 74 : 112; do c.font = `600 ${px}px Bahnschrift, "DIN Alternate", "Arial Narrow", sans-serif`; while (c.measureText(l).width > 890 && (px -= 4) > 30); c.fillText(l, 64, 130 + i * 160); });
+      lines.forEach((l, i) => { let px = 150; do c.font = `600 ${px}px Bahnschrift, "DIN Alternate", "Arial Narrow", sans-serif`; while (c.measureText(l).width > 890 && (px -= 4) > 30); c.textAlign = 'center'; c.fillText(l, 512, 333 + (i - (lines.length - 1) / 2) * 160); });
       c.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 2600; i++) { c.fillStyle = `rgba(0,0,0,${rand() * 0.35})`; c.fillRect(rand() * 1024, rand() * 666, 1 + rand() * 3, 1 + rand() * 2); }
       c.globalCompositeOperation = 'destination-over'; c.fillStyle = '#26332e'; c.fillRect(0, 0, 1024, 666);
     });
     this.#board.material.needsUpdate = true; this.wake();
   }
-  lifter(plates: number[], look: Look) { this.#bar.load(plates); this.#lifter.edit(look, this.#calm); this.wake(); }
+  lifter(plates: number[], look: Look) { 
+    this.#bar.load(plates); const fresh = this.#lifter.female !== look.build.female;
+    if (fresh) { this.#lifter.remove(); this.#lifter = new Body(look.build.female); this.#home.add(this.#lifter.group); }
+    this.#lifter.edit(look, fresh || this.#calm); this.wake();
+  }
   /** Two results for the same 100 people, in percent. Discs stack up in columns two percent wide. */
   hundred(measured: number[], actual: number[]) {
     const stack = (v: number[]) => { const h = new Map<number, number>(); return v.map((x) => { const b = Math.floor(x / 2), k = h.get(b) ?? 0; h.set(b, k + 1); return new THREE.Vector3(HUNDRED.x + (b + 0.5) * BIN - 0.9, DISC_H * (k + 0.5), HUNDRED.z); }); };
@@ -188,24 +192,20 @@ export class Stage {
   calm(on: boolean) { this.#calm = on; this.wake(); }
   scroll(section: number) { this.#goal = section; this.wake(); }
 
-  /** `full` is the relative growth that gets the full plan colour. */
-  compare(list: Figure[], full = 0.3) {
+  compare(list: Figure[]) {
     list.forEach((f, i) => {
-      const key = `${f.female}/${f.colour}`; let e = this.#figures[i];
+      const key = `${f.build.female}/${f.colour}`; let e = this.#figures[i];
       if (e && e.key !== key) { e.body.remove(); e.plate.removeFromParent(); e = undefined as any; }
       if (!e) {
-        const body = new Body(f.female, f.colour), plate = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.035, 64), new THREE.MeshStandardMaterial({ color: f.colour, roughness: 0.55 })); plate.receiveShadow = plate.castShadow = true;
+        const body = new Body(f.build.female), plate = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.035, 64), new THREE.MeshStandardMaterial({ color: f.colour, roughness: 0.55 })); plate.receiveShadow = plate.castShadow = true;
         const top = new THREE.Mesh(new THREE.CircleGeometry(0.31, 48), new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, roughness: 0.7, map: canvasTexture(256, 256, (c) => { c.fillStyle = '#f7f9f8'; c.font = '700 74px Bahnschrift, "DIN Alternate", "Arial Narrow", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(f.letter, 128, 214); }) })); top.rotation.x = -Math.PI / 2; top.position.y = 0.0185; top.receiveShadow = true; plate.add(top);
         body.group.position.y = 0.035; this.#compare.add(body.group, plate); e = this.#figures[i] = { body, key, plate, spin: 0 }; body.edit(f, true);
       }
-      const x = (i - (list.length - 1) / 2) * 0.98; e.body.group.position.x = e.plate.position.x = x; e.plate.position.y = 0.0175; e.body.shared.uScale.value = full; e.body.group.scale.setScalar(f.height / 175); e.body.edit(f, this.#calm);
+      const x = (i - (list.length - 1) / 2) * 0.98; e.body.group.position.x = e.plate.position.x = x; e.plate.position.y = 0.0175; e.body.edit(f, this.#calm);
     });
     for (const e of this.#figures.splice(list.length)) { e.body.remove(); e.plate.removeFromParent(); }
     this.wake();
   }
-  /** Largest visible change in radius between the figures, in millimetres. Used to tell people when there is nothing to see. */
-  static visibleGap(list: Look[]): number { let m = 0; for (const a of list) for (const b of list) { m = Math.max(m, ((Math.abs(a.fatKg - b.fatKg) / 900 / 1.9) * 1700)); for (let i = 0; i < MUSCLE.length; i++) m = Math.max(m, 40 * Math.abs(Math.sqrt(1 + (a.growth[i] || 0)) - Math.sqrt(1 + (b.growth[i] || 0)))); } return m; }
-
   attach(parent: HTMLElement, mode: 'home' | 'compare') { this.#mode = mode; parent.prepend(this.canvas); this.#home.visible = mode === 'home'; this.#compare.visible = mode === 'compare'; this.#t.line.visible = this.#discs.visible = mode === 'home' && !!this.#hundred; this.canvas.style.touchAction = mode === 'home' ? 'auto' : 'pan-y'; if (mode === 'home') { this.#scroll = this.#goal = 0; } this.#fit(); this.wake(); }
   #fit() { const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (!w || !h) return; this.#r.setSize(w, h, false); this.#cam.aspect = w / h; this.#t.dust.uniforms.uP.value = h / 260; this.#dirty = 3; }
   stop() { cancelAnimationFrame(this.#frame); this.#frame = 0; }
@@ -215,10 +215,11 @@ export class Stage {
   #shots(narrow: boolean): Shot[] {
     // The camera backs away until every disc fits beside the text (or above it on a narrow screen).
     const x = (this.#span[0] + this.#span[1]) / 2, far = (this.#span[1] - this.#span[0]) / (narrow ? 1.76 * Math.tan((21 * Math.PI) / 180) : 1.0 * Math.tan((17 * Math.PI) / 180)) / this.#cam.aspect;
-    // Hero, thighs from the side, 100 discs, the whole room, the chalkboard.
+    // Hero, the character standing, the body from the side, 100 discs, the whole room, the chalkboard. The first three follow the height of the lifter.
+    const k = this.#lifter.group.scale.x, tall = (s: Shot): Shot => ({ ...s, pos: s.pos.map((v) => v * k) as Vec3, at: s.at.map((v) => v * k) as Vec3 });
     return narrow
-      ? [{ pos: [-2.5, 1.3, 6.3], at: [0, 0.95, 0], shift: 0, lift: 0.225 }, { pos: [4.6, 1.2, 3.0], at: [0, 0.85, 0], shift: 0, lift: 0.225 }, { pos: [x + 0.2, 2.1, HUNDRED.z + far], at: [x, 0.5 - far * 0.13, 0], shift: 0 }, { pos: [2.6, 2.3, 7.2], at: [1.2, 0.8, -1], shift: 0 }, { pos: [-2.35, 1.6, 1.6], at: [-2.35, 1.15, -2.7], shift: 0 }]
-      : [{ pos: [-1.75, 1.22, 3.75], at: [0, 0.98, 0], shift: 0.21 }, { pos: [2.55, 0.82, 1.45], at: [0, 0.78, -0.05], shift: -0.2 }, { pos: [x + 0.2, 1.5, HUNDRED.z + far], at: [x, 0.5, 0], shift: 0.22 }, { pos: [3.4, 2.5, 7.4], at: [2.2, 1.15, -1], shift: 0.2 }, { pos: [-1.95, 1.62, 0.75], at: [-2.3, 1.62, -2.7], shift: 0.23 }];
+      ? [tall({ pos: [-2.5, 1.3, 6.3], at: [0, 0.95, 0], shift: 0, lift: 0.225 }), tall({ pos: [0.9, 1.15, 9.2], at: [0, 0.92, 0], shift: 0, lift: 0.325 }), tall({ pos: [3.9, 1.25, 5.6], at: [0, 0.9, 0], shift: 0, lift: 0.29 }), { pos: [x + 0.2, 2.1, HUNDRED.z + far], at: [x, 0.5 - far * 0.13, 0], shift: 0 }, { pos: [2.6, 2.3, 7.2], at: [1.2, 0.8, -1], shift: 0 }, { pos: [-2.35, 1.6, 1.6], at: [-2.35, 1.15, -2.7], shift: 0 }]
+      : [tall({ pos: [-1.75, 1.22, 3.75], at: [0, 0.98, 0], shift: 0.21 }), tall({ pos: [0.7, 1.15, 3.7], at: [0, 0.93, 0], shift: -0.2 }), tall({ pos: [1.75, 1.2, 2.75], at: [0, 0.95, 0], shift: 0.2 }), { pos: [x + 0.2, 1.5, HUNDRED.z + far], at: [x, 0.5, 0], shift: 0.22 }, { pos: [3.4, 2.5, 7.4], at: [2.2, 1.15, -1], shift: 0.2 }, { pos: [-1.95, 1.62, 0.75], at: [-2.3, 1.62, -2.7], shift: 0.23 }];
   }
   #tick(now: number) {
     this.#frame = 0; if (!this.#seen || document.hidden) return;
@@ -228,13 +229,13 @@ export class Stage {
     if (this.#mode === 'home') {
       this.#scroll += (this.#goal - this.#scroll) * k(4.5); busy = busy || Math.abs(this.#goal - this.#scroll) > 0.001;
       const shots = this.#shots(narrow), i = clamp(Math.floor(this.#scroll), 0, shots.length - 2), f = ease(clamp(this.#scroll - i)), a = shots[i], b = shots[i + 1], mix = (p: Vec3, q: Vec3) => new THREE.Vector3(...p).lerp(new THREE.Vector3(...q), f);
-      const pos = mix(a.pos, b.pos), at = mix(a.at, b.at); if (i === 0) pos.addScaledVector(new THREE.Vector3(0.6, 0.1, 1.1), Math.sin(f * Math.PI)); if (i === 1) pos.addScaledVector(new THREE.Vector3(0, 0.4, 2), Math.sin(f * Math.PI));
+      const pos = mix(a.pos, b.pos), at = mix(a.at, b.at); if (i === 0) pos.addScaledVector(new THREE.Vector3(0.6, 0.1, 1.1), Math.sin(f * Math.PI)); if (i === 2) pos.addScaledVector(new THREE.Vector3(0, 0.4, 2), Math.sin(f * Math.PI));
       const side = new THREE.Vector3().subVectors(at, pos).cross(new THREE.Vector3(0, 1, 0)).normalize(); pos.addScaledVector(side, this.#ptr.x * 0.32 + (calm ? 0 : Math.sin(this.#time * 0.23) * 0.05)); pos.y += -this.#ptr.y * 0.16 + (calm ? 0 : Math.sin(this.#time * 0.31) * 0.025);
       this.#cam.fov = narrow ? 42 : 34; this.#cam.position.copy(pos); this.#cam.lookAt(at); const shift = a.shift + (b.shift - a.shift) * f; const lift = (a.lift ?? 0) + ((b.lift ?? 0) - (a.lift ?? 0)) * f; this.#cam.setViewOffset(w, h, -shift * w, lift * h, w, h);
       // One squat: down in 1.6 s, up in 1.4 s, then a pause.
-      const c = this.#time % 4.2, s = calm ? 0.62 : c < 1.6 ? ease(c / 1.6) : c < 3 ? 1 - ease((c - 1.6) / 1.4) : 0; this.#lifter.motion(dt); this.#lifter.pose(s, true, this.#time); this.#bar.group.position.copy(this.#lifter.bar);
+      const c = this.#time % 4.2, move = calm ? 0.62 : c < 1.6 ? ease(c / 1.6) : c < 3 ? 1 - ease((c - 1.6) / 1.4) : 0, s = move * ease(clamp(Math.abs(this.#scroll - 1) * 2.2 - 0.6)); busy = this.#lifter.motion(dt) || busy; this.#lifter.pose(s, true, this.#time); this.#bar.group.position.copy(this.#lifter.bar).multiplyScalar(this.#lifter.group.scale.x);
       if (this.#hundred) {
-        this.#truth += (this.#truthGoal - this.#truth) * k(1.7); busy = busy || Math.abs(this.#truthGoal - this.#truth) > 0.001; const drop = calm ? 1 : clamp((this.#scroll - 1.15) / 0.75), m = new THREE.Matrix4(), v = new THREE.Vector3();
+        this.#truth += (this.#truthGoal - this.#truth) * k(1.7); busy = busy || Math.abs(this.#truthGoal - this.#truth) > 0.001; const drop = calm ? 1 : clamp((this.#scroll - 2.15) / 0.75), m = new THREE.Matrix4(), v = new THREE.Vector3();
         for (let n = 0; n < 100; n++) { const p = this.#hundred.a[n], q = this.#hundred.b[n], z = ease(clamp(this.#truth * 1.6 - (n / 100) * 0.6)), d = ease(clamp(drop * 1.9 - (n / 100) * 0.9)); v.copy(p).lerp(q, z); v.y += Math.sin(z * Math.PI) * 0.35 + (1 - d) * (1.6 + (n % 7) * 0.2); this.#discs.setMatrixAt(n, m.makeTranslation(v.x, v.y, v.z).scale(new THREE.Vector3(1, d > 0 ? 1 : 0, 1))); }
         this.#discs.instanceMatrix.needsUpdate = true;
       }
@@ -254,4 +255,4 @@ export class Stage {
 }
 /** null when the browser has no usable WebGL; the page then keeps its flat drawing. */
 export function openStage(calm: boolean): Stage | null { try { return new Stage(calm); } catch (e) { console.warn('3D stage unavailable:', e); return null; } }
-(globalThis as any).FormaStage = { openStage, Stage, MUSCLE };
+(globalThis as any).FormaStage = { openStage, Stage, fitBuild, measure, tapeGap };

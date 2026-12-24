@@ -136,13 +136,25 @@ const test = {
     const text = () => t.js("return document.querySelector('#homeNumber').textContent + document.querySelector('#homeMuscle').textContent");
     const before = await text(); await t.js("const e = document.querySelector('[data-home-day]'); e.value = 1820; e.dispatchEvent(new Event('input', { bubbles: true }))"); await pause(300); assert.notEqual(await text(), before);
     const i = await t.js("return window.STAGE.info()"); assert.ok(i.triangles > 50000 && i.triangles < 400000, 'triangles ' + i.triangles); assert.ok(i.calls < 350, 'draw calls ' + i.calls);
-    await t.js("document.querySelector('[data-jump=team]').click()"); await t.to("window.STAGE.info().scroll > 3.8", 20000); assert.equal(await t.js("return document.activeElement.textContent"), 'This gym needs a team');
+    await t.js("document.querySelector('[data-jump=team]').click()"); await t.to("window.STAGE.info().scroll > 4.8", 20000); assert.equal(await t.js("return document.activeElement.textContent"), 'This gym needs a team');
     await t.photo('team'); await t.open('twins'); await t.to("document.querySelector('#bodies canvas.ready')"); assert.equal(await t.js("return window.STAGE.info().mode"), 'compare');
     await t.js("location.hash = '#/'"); await t.to("document.querySelector('#scene canvas')"); await t.close();
   },
+  async 'your own character changes the simulation, explains impossible bodies, survives a reload and can be deleted'() {
+    const t = await tab({ ready: UNDERSTOOD, calm: true }); await t.load(); await t.to("document.querySelector('.scene canvas.ready')", 30000);
+    const out = (k) => t.js(`return document.querySelector('[data-shows="${k}"]').textContent`), kept = () => t.js("return JSON.parse(localStorage.getItem('forma-lab')).character"); await t.js("location.hash = '#/character'"); await t.to("document.activeElement.textContent === 'Make your own character'");
+    const waist = await out('waist'); await t.offset('#own-weight', 90); await t.offset('#own-fat', 25); await t.to(`document.querySelector('[data-shows="waist"]').textContent !== '${waist}'`); assert.equal(await t.js("return document.querySelector('#ownFrom').value"), 'own');
+    await t.offset('#own-waist', 105); await pause(500); assert.equal(await out('waist'), '105 cm'); assert.match(await t.js("return document.querySelector('#ownVolume').textContent"), /simulation still uses 90 kg/); assert.equal((await kept()).girth.waist, 105);
+    await t.offset('#own-weight', 41); await pause(500); assert.match(await t.js("return document.querySelector('#ownProblem').textContent"), /starts at 49 kg/); assert.ok(await t.js("return document.querySelector('[data-action=try]').disabled")); assert.equal((await kept()).spec.weight, 90);
+    await t.offset('#own-weight', 90); await pause(500); assert.ok(await t.js("return document.querySelector('#ownProblem').hidden")); await t.photo('character');
+    await t.load(); await t.to("document.querySelector('.scene canvas.ready')", 30000); await pause(400); assert.equal(await out('weight'), '90 kg'); assert.equal(await out('waist'), '105 cm');
+    await t.js("document.querySelector('[data-action=try]').click()"); await t.to("document.querySelector('#person')"); assert.equal(await t.js("return document.querySelector('#person').value"), 'own'); await t.band(); await t.js("document.querySelector('[data-times=\"1\"]').click()"); assert.match(await t.js("return document.querySelector('#bodyNote').textContent"), /drawn at its real size/);
+    await t.js("location.hash = '#/about'"); await t.to("document.querySelector('[data-action=delete_]')"); await t.js("document.querySelector('[data-action=delete_]').click()"); await pause(500); assert.equal(await t.js("return localStorage.getItem('forma-lab')"), null);
+    await t.js("location.hash = '#/'"); await t.to("document.querySelector('#ownFrom')?.value === 'raka'"); await t.close();
+  },
   async 'without WebGL the page keeps the flat barbell and every section'() {
     const t = await tab({ ready: UNDERSTOOD + "HTMLCanvasElement.prototype.getContext = ((f) => function (k, ...a) { return /webgl/.test(k) ? null : f.call(this, k, ...a); })(HTMLCanvasElement.prototype.getContext);", allow: /WebGL/ }); await t.load();
-    await t.to("!document.querySelector('.journey.live') && document.querySelector('#flat svg')"); assert.equal(await t.js("return document.querySelectorAll('canvas').length"), 0); assert.equal(await t.js("return document.querySelectorAll('.step h1, .step h2').length"), 5);
+    await t.to("!document.querySelector('.journey.live') && document.querySelector('#flat svg')"); assert.equal(await t.js("return document.querySelectorAll('canvas').length"), 0); assert.equal(await t.js("return document.querySelectorAll('.step h1, .step h2').length"), 6);
     await t.photo('no-webgl', true); await t.open('twins'); await t.band(); assert.ok(await t.js("return document.querySelector('#bodies').hidden")); await t.close();
   },
   async 'reduced motion: the camera cuts between sections and nothing moves on its own'() {

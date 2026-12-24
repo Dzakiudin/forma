@@ -6,7 +6,8 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { drawLines, platesFor } from '../src/chart.ts';
 import { USUAL_PHASE, M, Engine, METRIC, valueAt, pairedDifference } from '../src/engine.ts';
-import { readExperiment, branchDiff, branched, PERSON, hundredPeople, SCENARIO } from '../src/scenario.ts';
+import { fitBuild, GIRTH, measure } from '../src/three/body.ts';
+import { readCharacter, readExperiment, branchDiff, branched, PERSON, hundredPeople, SCENARIO } from '../src/scenario.ts';
 import { deleteAll, KEY, restore, save } from '../src/save.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -89,6 +90,23 @@ test('damaged or blocked storage does not stop the Lab', () => {
 test('stored experiments are checked before use', () => {
   const p = SCENARIO[1].experiment; assert.deepEqual(readExperiment(JSON.parse(JSON.stringify(p))), p);
   for (const bad of [null, {}, { ...p, day: 1e9 }, { ...p, branch: [] }, { ...p, spec: { ...p.spec, age: 12 } }, { ...p, branch: [{ letter: 'A', name: '', phase: [{ ...USUAL_PHASE, offset: -5000 }] }] }, { ...p, branch: [p.branch[0], p.branch[0]] }]) assert.equal(readExperiment(bad), null);
+});
+test('a stored character is checked, keeps only known fields, and never runs when impossible', () => {
+  const own = { spec: { ...PERSON.sari, weight: 71 }, girth: { waist: 80 }, from: 'own' }; assert.deepEqual(readCharacter(JSON.parse(JSON.stringify(own))), own);
+  assert.deepEqual(readCharacter({ ...own, girth: { waist: 'x', arm: 4, nose: 9 }, from: 'zzz' }), { ...own, girth: {} });
+  for (const bad of [null, {}, 5, { spec: { ...own.spec, age: 12 } }, { spec: { ...own.spec, height: NaN } }, { spec: { ...own.spec, fat: 0.9 } }]) assert.equal(readCharacter(bad), null);
+  assert.equal(engine.track({ ...PERSON.raka, weight: 45 }, [USUAL_PHASE], 30).end, -1);
+});
+const build = (s: (typeof PERSON)[string], girth = {}) => ({ female: s.sex === 1, height: s.height, weight: s.weight, fat: s.fat, girth });
+test('the figure has the volume of its weight, and tape measurements land where they are set', () => {
+  for (const s of [...Object.values(PERSON), { ...PERSON.bima, weight: 110, fat: 0.36 }, { ...PERSON.raka, height: 195, weight: 68 }, { ...PERSON.wulan, height: 150, weight: 85, fat: 0.45 }]) {
+    const f = fitBuild(build(s)); assert.ok(Math.abs(f.looksLikeKg / s.weight - 1) < 0.02, JSON.stringify(s) + f.looksLikeKg); for (const k of GIRTH) assert.ok(f.girth[k] > 15 && f.girth[k] < 200, k);
+    const set = Object.fromEntries(GIRTH.map((k, i) => [k, f.girth[k] * (i % 2 ? 0.8 : 1.2)])), g = fitBuild(build(s, set)); for (const k of GIRTH) assert.ok(Math.abs(g.girth[k] / set[k] - 1) < 0.02, `${k} ${g.girth[k]} ${set[k]}`);
+  }
+});
+test('muscle and fat change the shape in the right direction', () => {
+  const at = (grow: number, fatKg: number) => measure({ growth: Array(21).fill(grow), fatKg, build: build(PERSON.bima) }), a = at(0, 15), m = at(0.25, 15), f = at(0, 22);
+  for (const k of GIRTH) { assert.ok(m[k] > a[k], 'muscle ' + k); assert.ok(f[k] > a[k], 'fat ' + k); } assert.ok(m.arm - a.arm > 1 && f.waist - a.waist > f.arm - a.arm);
 });
 test('texts are complete, in English, and never praise body weight', () => {
   for (const [k, v] of Object.entries(text)) assert.ok(typeof v === 'string' && v.trim(), k);

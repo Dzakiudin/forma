@@ -1,5 +1,5 @@
 // An illustrative figure: the 21 simulated muscles as ellipsoids, merged into one surface and given a skeleton.
-// Muscle placement and shape are visual assumptions. What comes from the simulation: growth of each muscle and fat mass.
+// Muscle placement and shape are visual assumptions. What comes from the character and the simulation: total volume, muscle size and fat mass.
 import * as THREE from 'three';
 
 type V3 = [number, number, number];
@@ -93,10 +93,10 @@ const vec = (p: V3, mirror = 1) => new THREE.Vector3(p[0] * mirror, p[1], p[2]);
 const Z = new THREE.Vector3(0, 0, 1);
 
 /** The pair of joints for each bone in the base pose. */
-function skeletonBase(): any[] {
-  const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), foot = (c: number) => [
-    basis(vec(JOINT.pelvis, c), vec(JOINT.knee, c), Z), basis(vec(JOINT.knee, c), vec(JOINT.heel, c), Z), basis(vec(JOINT.heel, c), vec(JOINT.heel, c).setY(0), Z)];
-  const hand = (c: number) => [basis(vec(SHOULDER, c), vec(ELBOW, c), Z), basis(vec(ELBOW, c), vec(HAND, c), Z)];
+function skeletonBase(arm = 0, leg = 0): any[] {
+  const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), out = (p: V3, c: number, d: number) => vec([p[0] + d, p[1], p[2]], c), foot = (c: number) => [
+    basis(out(JOINT.pelvis, c, leg), out(JOINT.knee, c, leg), Z), basis(out(JOINT.knee, c, leg), out(JOINT.heel, c, leg), Z), basis(out(JOINT.heel, c, leg), out(JOINT.heel, c, leg).setY(0), Z)];
+  const hand = (c: number) => [basis(out(SHOULDER, c, arm), out(ELBOW, c, arm), Z), basis(out(ELBOW, c, arm), out(HAND, c, arm), Z)];
   return [basis(v(0, 0.93, 0), v(0, 1.15, 0), Z), basis(v(0, 1.12, 0), v(0, 1.45, 0), Z), basis(v(0, 1.53, -0.01), v(0, 1.75, -0.01), Z), ...hand(1), ...hand(-1), ...foot(1), ...foot(-1)];
 }
 
@@ -162,54 +162,219 @@ export function bodyGeometry(female: boolean): any {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
-  g.setAttribute('aMuscle', new THREE.BufferAttribute(oi, 2)); g.setAttribute('aWeighting', new THREE.BufferAttribute(ow, 2)); g.setAttribute('aRadius', new THREE.BufferAttribute(or, 2)); g.setAttribute('aFat', new THREE.BufferAttribute(fat, 1));
-  g.setIndex(index); g.computeVertexNormals();
+  g.setIndex(index); g.computeVertexNormals(); g.userData.shape = prepare(new Float32Array(pos), g.index.array, g.attributes.normal.array, si, sw, oi, ow, or, fat, female);
   cacheGeometry.set(female, g);
   return g;
 }
 
-export type View = { growth: number[]; fatKg: number };
-/** One figure with a skeleton. Muscle size and fat move smoothly toward the simulated values. */
-export class Body {
-  group = new THREE.Group(); mesh: any; bone: any[]; bind: any[]; shared: any;
-  target: View = { growth: MUSCLE.map(() => 0), fatKg: 15 }; bar = new THREE.Vector3(); playBar = 0;
-  constructor(female: boolean, colour: string) {
-    this.shared = { uGrowth: { value: new Float32Array(MUSCLE.length) }, uFat: { value: 15 }, uColour: { value: new THREE.Color(colour) }, uScale: { value: 0.3 }, uTop: { value: female ? 1 : 0 }, uCloth: { value: new THREE.Color('#2a3136') } };
-    const material = new THREE.MeshStandardMaterial({ color: '#c9c1b4', roughness: 0.62, metalness: 0 });
-    material.onBeforeCompile = (s: any) => {
-      Object.assign(s.uniforms, this.shared);
-      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-        attribute vec2 aMuscle; attribute vec2 aWeighting; attribute vec2 aRadius; attribute float aFat; uniform float uGrowth[${MUSCLE.length}]; uniform float uFat; uniform float uScale; varying float vHot; varying vec3 vBase;`)
-        .replace('#include <begin_vertex>', `#include <begin_vertex>
-        { float ga = uGrowth[int(aMuscle.x + .5)], gb = uGrowth[int(aMuscle.y + .5)];
-          // Muscle length stays fixed, so the radius grows with the square root of volume. Fat is spread over 1.9 m2 of skin.
-          float advance = aRadius.x * (sqrt(1. + max(ga, -.5)) - 1.) + aRadius.y * (sqrt(1. + max(gb, -.5)) - 1.) + (uFat - 5.) / 900. / 1.9 * aFat * 1.7;
-          transformed += objectNormal * advance; vHot = clamp((aWeighting.x * ga + aWeighting.y * gb) / uScale, 0., 1.); vBase = position; }`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vHot; varying vec3 vBase; uniform vec3 uColour; uniform vec3 uCloth; uniform float uTop;')
-        .replace('#include <color_fragment>', `#include <color_fragment>
+// ---------- from numbers to a shape ----------
+export const GIRTH = ['chest', 'waist', 'hips', 'arm', 'thigh'] as const;
+export type Girth = Record<(typeof GIRTH)[number], number>;
+export type Build = { female: boolean; height: number; weight: number; fat: number; girth?: Partial<Girth> };
+/** `growth` is the change of each muscle relative to day one; `fatKg` is the fat mass now. */
+export type View = { growth: number[]; fatKg: number; build: Build };
+/** The mesh is modelled at 175 cm. Densities are the usual two-compartment values for fat and fat-free tissue, in kg per cubic metre. */
+const MESH_CM = 175, FAT_DENSITY = 900, LEAN_DENSITY = 1100, SKIN_M2 = 1.9, MESH_FAT_KG = 5;
+const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x)), smooth = (x: number) => { const t = clamp(x); return t * t * (3 - 2 * t); };
+type State = { muscle: Float32Array; fat: number; frame: number; soft: number; scale: Girth };
+type Base = ReturnType<typeof prepare>;
+
+/** Everything about a vertex that never changes: which limb it follows, how much muscle lies under it, and where fat settles. */
+function prepare(pos: Float32Array, index: ArrayLike<number>, normal: ArrayLike<number>, si: Uint16Array, sw: Float32Array, muscle: Float32Array, weight: Float32Array, radius: Float32Array, fat: Float32Array, female: boolean) {
+  const n = pos.length / 3, limb = new Int8Array(n), share = new Float32Array(n), axis = new Float32Array(3 * n), along = new Float32Array(n), reach = new Float32Array(n), body = new Float32Array(n);
+  const LINE: Record<string, [V3, V3, number]> = { arm: [SHOULDER, ELBOW, 0], forearm: [ELBOW, HAND, 1], thigh: [JOINT.pelvis, JOINT.knee, 2], calf: [JOINT.knee, JOINT.heel, 3], foot: [JOINT.heel, [JOINT.heel[0], 0, 0], 4] };
+  for (let v = 0; v < n; v++) {
+    const w = new Float32Array(BONE.length); for (let q = 0; q < 4; q++) w[si[4 * v + q]] += sw[4 * v + q];
+    let best = -1, top = 0, total = 0; for (let b = 3; b < BONE.length; b++) { total += w[b]; if (w[b] > top) { top = w[b]; best = b; } }
+    share[v] = total; body[v] = clamp(1 - w[2] * 1.4);
+    const thick = weight[2 * v] * radius[2 * v] + weight[2 * v + 1] * radius[2 * v + 1], held = weight[2 * v] + weight[2 * v + 1]; reach[v] = held > 0 ? 2.2 * (thick / held) * (1 - total) : 0;
+    if (best < 0) { limb[v] = -1; continue; }
+    const name = BONE[best], side = name.endsWith('L') ? 1 : -1, [a, b, kind] = LINE[name.slice(0, -1)], ax = a[0] * side, bx = b[0] * side;
+    const d = [bx - ax, b[1] - a[1], b[2] - a[2]], t = clamp(((pos[3 * v] - ax) * d[0] + (pos[3 * v + 1] - a[1]) * d[1] + (pos[3 * v + 2] - a[2]) * d[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2));
+    limb[v] = side * (kind + 1); along[v] = t; axis.set([ax + d[0] * t, a[1] + d[1] * t, a[2] + d[2] * t], 3 * v);
+    // In a limb all muscles lie around one bone, so growing volume pushes the surface out over the whole radius.
+    reach[v] += total * Math.hypot(pos[3 * v] - axis[3 * v], pos[3 * v + 1] - axis[3 * v + 1], pos[3 * v + 2] - axis[3 * v + 2]) * (kind < 4 ? 1 : 0);
+  }
+  // Fat pattern: more on the belly in men, more on hips and thighs in women. A visual assumption, scaled so its mean over the skin is 1.
+  const area = new Float32Array(n); let sum = 0, all = 0;
+  for (let f = 0; f < index.length; f += 3) { const [a, b, c] = [3 * index[f], 3 * index[f + 1], 3 * index[f + 2]], ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], wx = pos[c] - pos[a], wy = pos[c + 1] - pos[a + 1], wz = pos[c + 2] - pos[a + 2], s = Math.hypot(uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx) / 6; for (const q of [a, b, c]) area[q / 3] += s; }
+  const pattern = fat.map((x, v) => {
+    const y = pos[3 * v + 1], z = normal[3 * v + 2], belly = Math.exp(-(((y - 1.08) / 0.13) ** 2)) * (1 - share[v]), low = Math.exp(-(((y - 0.86) / 0.16) ** 2));
+    return Math.max(0, x) * (1 + (female ? 0.35 : 0.9) * belly * (0.45 + 0.55 * z) + (female ? 0.8 : 0.1) * low);
+  });
+  // Fat and the muscle under it change gradually along the skin, so neither may jump from one muscle to the next.
+  const even = (x: Float32Array, rounds: number) => { const add = new Float32Array(n), many = new Float32Array(n); for (let k = 0; k < rounds; k++) { add.fill(0); many.fill(0); for (let f = 0; f < index.length; f += 3) for (let q = 0; q < 3; q++) { const a = index[f + q]; add[a] += x[index[f + ((q + 1) % 3)]]; many[a]++; } for (let v = 0; v < n; v++) x[v] = (x[v] + (many[v] ? add[v] / many[v] : x[v])) / 2; } };
+  even(pattern, 60);
+  for (let v = 0; v < n; v++) { sum += pattern[v] * area[v]; all += area[v]; } for (let v = 0; v < n; v++) pattern[v] *= all / sum;
+  // The same surface with the grooves between muscles smoothed away, for people with little muscle or more fat over it.
+  let soft = pos.slice(); const add = new Float32Array(3 * n), many = new Float32Array(n);
+  for (let round = 0; round < 240; round++) {
+    add.fill(0); many.fill(0);
+    for (let f = 0; f < index.length; f += 3) for (let q = 0; q < 3; q++) { const a = index[f + q], b = index[f + ((q + 1) % 3)]; for (let c = 0; c < 3; c++) add[3 * a + c] += soft[3 * b + c]; many[a]++; }
+    const k = round % 2 ? -0.67 : 0.63, next = soft.slice(); for (let v = 0; v < n; v++) for (let c = 0; c < 3; c++) next[3 * v + c] += k * (add[3 * v + c] / (many[v] || 1) - (many[v] ? soft[3 * v + c] : 0)); soft = next;
+  }
+  // Only the depth changes, so clothes painted on the surface keep straight edges.
+  const flat = new Float32Array(3 * n); normals(soft, index, flat);
+  for (let v = 0; v < n; v++) { const i = 3 * v, d = (soft[i] - pos[i]) * flat[i] + (soft[i + 1] - pos[i + 1]) * flat[i + 1] + (soft[i + 2] - pos[i + 2]) * flat[i + 2]; for (let c = 0; c < 3; c++) soft[i + c] = pos[i + c] + flat[i + c] * d; }
+  // Around the belly, fat bridges the steps between muscles: every height becomes one smooth closed curve without hollows.
+  const NY = 40, NA = 60, Y0 = 0.9, DY = 0.0125, ring = new Float32Array(NY * NA), turn = (v: number) => ((Math.atan2(pos[3 * v], pos[3 * v + 2]) / (2 * Math.PI) + 1) % 1) * NA, trunk = (v: number) => share[v] < 0.5 && pos[3 * v + 1] > Y0 && pos[3 * v + 1] < Y0 + DY * (NY - 1);
+  for (let v = 0; v < n; v++) if (trunk(v)) { const i = Math.round((pos[3 * v + 1] - Y0) / DY) * NA + (Math.round(turn(v)) % NA); ring[i] = Math.max(ring[i], Math.hypot(pos[3 * v], pos[3 * v + 2])); }
+  for (let y = 0; y < NY; y++) {
+    const r = ring.subarray(y * NA, (y + 1) * NA), angle = (2 * Math.PI) / NA;
+    for (let round = 0; round < 3; round++) for (let k = 0; k < NA; k++) for (let p = 1; p < 16; p++) for (let q = 1; q < 16; q++) { const a = r[(k - p + NA) % NA], c = r[(k + q) % NA]; if (a && c && p + q < NA / 2) r[k] = Math.max(r[k], (a * c * Math.sin((p + q) * angle)) / (a * Math.sin(p * angle) + c * Math.sin(q * angle))); }
+  }
+  for (let round = 0; round < 6; round++) { const old = ring.slice(), at = (y: number, k: number) => old[Math.min(NY - 1, Math.max(0, y)) * NA + ((k + NA) % NA)]; for (let y = 0; y < NY; y++) for (let k = 0; k < NA; k++) ring[y * NA + k] = (4 * at(y, k) + at(y, k - 1) + at(y, k + 1) + at(y - 1, k) + at(y + 1, k)) / 8; }
+  for (let v = 0; v < n; v++) if (trunk(v)) {
+    const h = (pos[3 * v + 1] - Y0) / DY, y = Math.floor(h), k = turn(v), a = Math.floor(k), at = (i: number, j: number) => ring[Math.min(NY - 1, i) * NA + (j % NA)], goal = (at(y, a) * (1 - k + a) + at(y, a + 1) * (k - a)) * (1 - h + y) + (at(y + 1, a) * (1 - k + a) + at(y + 1, a + 1) * (k - a)) * (h - y);
+    const f = smooth((pos[3 * v + 1] - 0.93) / 0.07) * (1 - smooth((pos[3 * v + 1] - 1.16) / 0.16)) * (1 - smooth(share[v] * 2)), w = 1 + f * (goal / (Math.hypot(soft[3 * v], soft[3 * v + 2]) || 1) - 1); soft[3 * v] *= w; soft[3 * v + 2] *= w; soft[3 * v + 1] += f * (pos[3 * v + 1] - soft[3 * v + 1]);
+  }
+  normals(soft, index, flat);
+  // A knee is bone and tendon, so it hardly grows.
+  const knee = share.map((w, v) => (Math.abs(limb[v]) >= 3 ? w : 0) * Math.exp(-(((pos[3 * v + 1] - JOINT.knee[1]) / 0.055) ** 2)));
+  for (let v = 0; v < n; v++) reach[v] *= 1 - 0.75 * knee[v];
+  // The abdominal wall is a thin sheet, so it thickens less than a limb.
+  for (let v = 0; v < n; v++) reach[v] *= 1 - 0.6 * (1 - share[v]) * Math.exp(-(((pos[3 * v + 1] - 1.08) / 0.12) ** 2));
+  even(reach, 10);
+  const covered = pattern.map((x, v) => smooth(x * 1.6) * smooth((pos[3 * v + 1] - 0.09) / 0.05) * body[v]);
+  // The waistband always lies smoothly over the hips, and a bent knee must not fold.
+  const band = share.map((w, v) => knee[v] + 0.8 * (1 - w) * Math.exp(-(((pos[3 * v + 1] - 1.03) / 0.045) ** 2)));
+  even(covered, 20);
+  return { pos, soft, flat, covered, band, normal: Float32Array.from(normal), index, limb, share, axis, along, reach, body, muscle, weight, pattern, female };
+}
+
+const TORSO: [number, (s: Girth) => number][] = [[0.93, (s) => s.hips], [1.1, (s) => s.waist], [1.31, (s) => s.chest], [1.43, (s) => 1 + (s.chest - 1) * 0.6], [1.54, () => 1]];
+const torso = (y: number, s: Girth): number => {
+  if (y <= TORSO[0][0]) return TORSO[0][1](s);
+  for (let i = 1; i < TORSO.length; i++) if (y < TORSO[i][0]) { const a = TORSO[i - 1], b = TORSO[i]; return a[1](s) + (b[1](s) - a[1](s)) * smooth((y - a[0]) / (b[0] - a[0])); }
+  return 1;
+};
+/** How far the shoulder and hip joints move outward when the trunk becomes wider. */
+const jointShift = (s: State) => ({ arm: SHOULDER[0] * (torso(SHOULDER[1], s.scale) * (1 + (s.frame - 1) * 0.6) - 1), leg: JOINT.pelvis[0] * (1 + (s.scale.hips * s.frame - 1) * 0.6) - JOINT.pelvis[0] });
+
+/** Writes the surface for one state into `out`. */
+function deform(b: Base, s: State, out: Float32Array) {
+  const root = Float32Array.from(s.muscle, (m) => Math.sqrt(Math.max(0.2, m)) - 1), fat = (s.fat - MESH_FAT_KG) / FAT_DENSITY / SKIN_M2, move = jointShift(s), g = s.scale;
+  for (let v = 0; v < b.limb.length; v++) {
+    const i = 3 * v, m = Math.max(s.soft * b.covered[v], b.band[v]), push = b.reach[v] * (b.weight[2 * v] * root[b.muscle[2 * v]] + b.weight[2 * v + 1] * root[b.muscle[2 * v + 1]]) + Math.max(-0.006, fat * b.pattern[v]);
+    const at = (c: number) => b.pos[i + c] + (b.soft[i + c] - b.pos[i + c]) * m + (b.normal[i + c] + (b.flat[i + c] - b.normal[i + c]) * m) * push, x = at(0), y = at(1), z = at(2);
+    const t = torso(y, g) * (1 - (b.female ? 0.11 : 0.08) * Math.exp(-(((y - 1.11) / 0.09) ** 2))) * (1 + (s.frame - 1) * b.body[v] * (1 - smooth((y - 1.4) / 0.14))), w = b.share[v]; let px = x * t, py = y, pz = z * t;
+    if (w > 0) {
+      const k = Math.abs(b.limb[v]) - 1, side = Math.sign(b.limb[v]), h = b.along[v];
+      const f = k === 0 ? g.arm : k === 1 ? 1 + (g.arm - 1) * 0.6 * (1 - h) : k === 2 ? (h < 0.35 ? g.hips + (g.thigh - g.hips) * smooth(h / 0.35) : 1 + (g.thigh - 1) * (1 - 0.6 * smooth((h - 0.5) / 0.5))) : k === 3 ? 1 + (g.thigh - 1) * 0.4 * (1 - smooth(h)) : 1;
+      const lx = b.axis[i] + (x - b.axis[i]) * f + side * (k < 2 ? move.arm : move.leg), ly = b.axis[i + 1] + (y - b.axis[i + 1]) * f, lz = b.axis[i + 2] + (z - b.axis[i + 2]) * f;
+      px += (lx - px) * w; py += (ly - py) * w; pz += (lz - pz) * w;
+    }
+    out[i] = px; out[i + 1] = Math.max(0, py); out[i + 2] = pz;
+  }
+}
+function normals(p: Float32Array, index: ArrayLike<number>, out: Float32Array) {
+  out.fill(0);
+  for (let f = 0; f < index.length; f += 3) {
+    const a = 3 * index[f], b = 3 * index[f + 1], c = 3 * index[f + 2], ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], wx = p[c] - p[a], wy = p[c + 1] - p[a + 1], wz = p[c + 2] - p[a + 2];
+    const x = uy * wz - uz * wy, y = uz * wx - ux * wz, z = ux * wy - uy * wx;
+    out[a] += x; out[a + 1] += y; out[a + 2] += z; out[b] += x; out[b + 1] += y; out[b + 2] += z; out[c] += x; out[c + 1] += y; out[c + 2] += z;
+  }
+  for (let i = 0; i < out.length; i += 3) { const l = Math.hypot(out[i], out[i + 1], out[i + 2]) || 1; out[i] /= l; out[i + 1] /= l; out[i + 2] /= l; }
+}
+function volume(p: Float32Array, index: ArrayLike<number>): number {
+  let v = 0;
+  for (let f = 0; f < index.length; f += 3) { const a = 3 * index[f], b = 3 * index[f + 1], c = 3 * index[f + 2]; v += p[a] * (p[b + 1] * p[c + 2] - p[b + 2] * p[c + 1]) + p[a + 1] * (p[b + 2] * p[c] - p[b] * p[c + 2]) + p[a + 2] * (p[b] * p[c + 1] - p[b + 1] * p[c]); }
+  return Math.abs(v) / 6;
+}
+/** Length of a tape around the points, which is the edge of their convex hull. */
+function tape(q: [number, number][]): number {
+  q.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const half = (v: [number, number][]) => { const h: [number, number][] = []; for (const p of v) { while (h.length > 1) { const [a, b] = [h[h.length - 2], h[h.length - 1]]; if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 0) break; h.pop(); } h.push(p); } return h; };
+  const h = [...half(q).slice(0, -1), ...half(q.slice().reverse()).slice(0, -1)]; let l = 0; h.forEach((a, i) => { const b = h[(i + 1) % h.length]; l += Math.hypot(a[0] - b[0], a[1] - b[1]); }); return l;
+}
+/** Tape measurements on the mesh, in metres at mesh size. */
+function measureMesh(b: Base, p: Float32Array, move: { arm: number }): Girth {
+  const cut: Record<string, [number, number][]> = { chest: [], waist: [], hips: [], arm: [], thigh: [] }, level = { chest: 1.31, waist: 1.1, hips: 0.93, thigh: 0.76 }, at = SHOULDER[0] + move.arm + 0.17 * S2, ay = SHOULDER[1] - 0.17 * S2;
+  const slice = (list: [number, number][], f: number, h: (i: number) => number, u: (i: number) => [number, number]) => { for (let q = 0; q < 3; q++) { const a = 3 * b.index[f + q], c = 3 * b.index[f + ((q + 1) % 3)], x = h(a), y = h(c); if (x < 0 === y < 0) continue; const t = x / (x - y), [m, n] = u(a), [k, l] = u(c); list.push([m + (k - m) * t, n + (l - n) * t]); } };
+  for (let f = 0; f < b.index.length; f += 3) {
+    const v = b.index[f], k = Math.abs(b.limb[v]) - 1, arm = k >= 0 && k < 2 && b.share[v] > 0.5, y = p[3 * v + 1], flat = (i: number): [number, number] => [p[i], p[i + 2]];
+    if (arm) { if (b.limb[v] > 0) slice(cut.arm, f, (i) => (p[i] - at) * S2 - (p[i + 1] - ay) * S2, (i) => [(p[i] - at) * S2 + (p[i + 1] - ay) * S2, p[i + 2]]); continue; }
+    if (y < 0.7 || y > 1.36) continue;
+    for (const id of ['chest', 'waist', 'hips'] as const) if (Math.abs(y - level[id]) < 0.03) slice(cut[id], f, (i) => p[i + 1] - level[id], flat);
+    if (p[3 * v] > 0 && Math.abs(y - level.thigh) < 0.03) slice(cut.thigh, f, (i) => p[i + 1] - level.thigh, flat);
+  }
+  return Object.fromEntries(GIRTH.map((g) => [g, tape(cut[g])])) as Girth;
+}
+
+const ONE: Girth = { chest: 1, waist: 1, hips: 1, arm: 1, thigh: 1 };
+const stateOf = (q: number, fatKg: number, shrink: number, growth: ArrayLike<number> | null, scale: Girth): State => {
+  const fat = fatKg * shrink, mean = growth ? Array.from(growth).reduce((a, b) => a + b, 0) / growth.length : 0;
+  return { muscle: Float32Array.from(MUSCLE, (_, i) => q * (1 + (growth?.[i] || 0))), fat, frame: 1 + (Math.sqrt(q) - 1) * 0.45, soft: clamp(smooth((fat - 7) / 16) + clamp((1 - q * (1 + mean)) * 1.5, 0, 0.7), 0, 1), scale };
+};
+export type Fit = { q: number; shrink: number; scale: Girth; girth: Girth; looksLikeKg: number };
+const fits = new Map<string, Fit>();
+/** Finds the starting muscle size that gives the mesh the volume of this person, then applies any tape measurements. */
+export function fitBuild(w: Build): Fit {
+  const key = JSON.stringify([w.female, w.height, w.weight, w.fat, w.girth ?? 0]), known = fits.get(key); if (known) return known;
+  const b: Base = bodyGeometry(w.female).userData.shape, out = new Float32Array(b.pos.length), shrink = (MESH_CM / w.height) ** 3, fatKg = w.weight * w.fat, goal = (fatKg / FAT_DENSITY + (w.weight - fatKg) / LEAN_DENSITY) * shrink;
+  let lo = 0.25, hi = 3.2; const at = (q: number, scale = ONE) => { const s = stateOf(q, fatKg, shrink, null, scale); deform(b, s, out); return s; };
+  for (let i = 0; i < 11; i++) { const q = (lo + hi) / 2; at(q); if (volume(out, b.index) < goal) lo = q; else hi = q; }
+  const q = (lo + hi) / 2, cm = w.height / MESH_CM * 100, scale = { ...ONE };
+  let s = at(q), girth = measureMesh(b, out, jointShift(s));
+  if (w.girth && Object.keys(w.girth).length) for (let i = 0; i < 4; i++) { for (const g of GIRTH) { const t = w.girth[g]; if (t) scale[g] = clamp(scale[g] * (t / (girth[g] * cm)), 0.55, 1.9); } s = at(q, scale); girth = measureMesh(b, out, jointShift(s)); }
+  const f: Fit = { q, shrink, scale, girth: Object.fromEntries(GIRTH.map((g) => [g, girth[g] * cm])) as Girth, looksLikeKg: (w.weight * volume(out, b.index)) / goal };
+  if (fits.size > 60) fits.clear(); fits.set(key, f); return f;
+}
+/** Largest difference between two figures that a tape would show, in centimetres. */
+export function tapeGap(list: View[]): number { const g = list.map(measure); let m = 0; for (const a of g) for (const b of g) for (const k of GIRTH) m = Math.max(m, Math.abs(a[k] - b[k])); return m; }
+/** Tape measurements of the figure at any moment of the simulation, in centimetres. */
+export function measure(t: View): Girth {
+  const f = fitBuild(t.build), b: Base = bodyGeometry(t.build.female).userData.shape, out = new Float32Array(b.pos.length), s = stateOf(f.q, t.fatKg, f.shrink, t.growth, f.scale);
+  deform(b, s, out); const g = measureMesh(b, out, jointShift(s)); return Object.fromEntries(GIRTH.map((k) => [k, (g[k] * t.build.height) / 1.75 ])) as Girth;
+}
+
+const skinCloth = (female: boolean) => { const m = new THREE.MeshStandardMaterial({ color: '#c8b7a4', roughness: 0.6, metalness: 0 }), u = { uTop: { value: female ? 1 : 0 }, uCloth: { value: new THREE.Color('#2a3136') } };
+  m.onBeforeCompile = (s: any) => {
+    Object.assign(s.uniforms, u);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aBase; varying vec3 vBase;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBase = aBase;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBase; uniform vec3 uCloth; uniform float uTop;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
         { float x = abs(vBase.x), y = vBase.y;
-          diffuseColor.rgb = mix(diffuseColor.rgb, uColour, smoothstep(.02, 1., vHot) * .88);
           float shorts = smoothstep(.738, .742, y) * (1. - smoothstep(1.028, 1.032, y)) * step(x, .24);
           float neck = 1.385 + .5 * max(0., x - .03), strap = smoothstep(.076, .078, x) * (1. - smoothstep(.112, .114, x));
           float upper = uTop * smoothstep(1.098, 1.102, y) * (1. - smoothstep(.183, .186, x)) * max(1. - smoothstep(-.002, .002, y - min(neck, 1.41)), strap);
           float shoe = 1. - smoothstep(.083, .087, y);
           diffuseColor.rgb = mix(diffuseColor.rgb, uCloth, max(max(shorts, upper), shoe));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86), (1. - smoothstep(.017, .021, y)) * shoe); }`);
-    };
-    this.bind = skeletonBase();
-    this.bone = this.bind.map((m) => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; b.matrix.copy(m); return b; });
-    this.mesh = new THREE.SkinnedMesh(bodyGeometry(female), material);
+  }; return m; };
+
+/** One figure with a skeleton. Its shape moves smoothly toward the numbers it is given. */
+export class Body {
+  group = new THREE.Group(); mesh: any; bone: any[]; bar = new THREE.Vector3(); female: boolean;
+  #base: Base; #geo: any; #now: Float32Array | null = null; #goal: Float32Array | null = null; #move = { arm: 0, leg: 0 }; #wide = 0.17;
+  constructor(female: boolean) {
+    this.female = female; const from = bodyGeometry(female), g = (this.#geo = new THREE.BufferGeometry()); this.#base = from.userData.shape;
+    for (const k of ['skinIndex', 'skinWeight']) g.setAttribute(k, from.attributes[k]); g.setAttribute('aBase', from.attributes.position); g.setIndex(from.index);
+    g.setAttribute('position', from.attributes.position.clone().setUsage(THREE.DynamicDrawUsage)); g.setAttribute('normal', from.attributes.normal.clone().setUsage(THREE.DynamicDrawUsage));
+    this.bone = skeletonBase().map((m) => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; b.matrix.copy(m); return b; });
+    this.mesh = new THREE.SkinnedMesh(g, skinCloth(female));
     this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false;
     this.mesh.add(...this.bone); this.group.add(this.mesh);
-    this.mesh.bind(new THREE.Skeleton(this.bone, this.bind.map((m) => m.clone().invert())), new THREE.Matrix4());
+    this.mesh.bind(new THREE.Skeleton(this.bone, skeletonBase().map((m) => m.invert())), new THREE.Matrix4());
   }
-  edit(t: View, direct = false) { this.target = t; if (direct) this.motion(1e3); }
+  edit(t: View, direct = false) {
+    const f = fitBuild(t.build), s = stateOf(f.q, t.fatKg, f.shrink, t.growth, f.scale);
+    this.#goal = Float32Array.from([...s.muscle, s.fat, s.frame, s.soft, ...GIRTH.map((g) => s.scale[g]), t.build.height / MESH_CM]);
+    if (direct || !this.#now) { this.#now = this.#goal.slice(); this.#shape(); }
+  }
   /** Returns true while the shape is still changing. */
   motion(dt: number): boolean {
-    const a = 1 - Math.exp(-dt * 7), u = this.shared; let remaining = Math.abs(this.target.fatKg - u.uFat.value) / 20;
-    u.uFat.value += (this.target.fatKg - u.uFat.value) * a;
-    for (let i = 0; i < MUSCLE.length; i++) { const s = this.target.growth[i] || 0, k = u.uGrowth.value[i]; remaining = Math.max(remaining, Math.abs(s - k)); u.uGrowth.value[i] = k + (s - k) * a; }
-    return remaining > 0.002;
+    const now = this.#now, goal = this.#goal; if (!now || !goal) return false;
+    const a = 1 - Math.exp(-dt * 7); let gap = 0;
+    for (let i = 0; i < now.length; i++) gap = Math.max(gap, Math.abs(goal[i] - now[i]) / (i === MUSCLE.length ? 20 : 1));
+    if (gap === 0) return false;
+    if (gap < 0.0015) now.set(goal); else for (let i = 0; i < now.length; i++) now[i] += (goal[i] - now[i]) * a;
+    this.#shape(); return gap >= 0.0015;
+  }
+  #shape() {
+    const v = this.#now!, n = MUSCLE.length, s: State = { muscle: v.subarray(0, n), fat: v[n], frame: v[n + 1], soft: v[n + 2], scale: Object.fromEntries(GIRTH.map((g, i) => [g, v[n + 3 + i]])) as Girth };
+    const p = this.#geo.attributes.position, q = this.#geo.attributes.normal; deform(this.#base, s, p.array); normals(p.array, this.#base.index, q.array); p.needsUpdate = q.needsUpdate = true;
+    this.#move = jointShift(s); this.mesh.skeleton.boneInverses = skeletonBase(this.#move.arm, this.#move.leg).map((m) => m.invert()); this.group.scale.setScalar(v[v.length - 1]);
+    this.#wide = 0; for (let i = 0; i < this.#base.limb.length; i++) { const y = p.array[3 * i + 1]; if (y > 0.8 && y < 1.0 && Math.abs(this.#base.limb[i]) !== 1 && Math.abs(this.#base.limb[i]) !== 2) this.#wide = Math.max(this.#wide, p.array[3 * i]); }
   }
   #place(i: number, from: any, to: any, front: any) { basis(from, to, front, this.bone[i].matrix); this.bone[i].matrixWorldNeedsUpdate = true; }
   /** The middle joint of two segments of fixed length; the pole sets which way it bends. */
@@ -220,7 +385,7 @@ export class Body {
   }
   /** s = squat depth 0-1. The trunk leans just enough to keep the bar over mid-foot. */
   pose(s: number, barbel: boolean, time = 0) {
-    const r = Math.PI / 180, l1 = vec(JOINT.knee).distanceTo(vec(JOINT.heel)), l2 = vec(JOINT.pelvis).distanceTo(vec(JOINT.knee)), open = barbel ? 22 * r : 10 * r, width = barbel ? 0.185 : 0.125;
+    const r = Math.PI / 180, l1 = vec(JOINT.knee).distanceTo(vec(JOINT.heel)), l2 = vec(JOINT.pelvis).distanceTo(vec(JOINT.knee)), open = barbel ? 22 * r : 10 * r, width = (barbel ? 0.185 : 0.125) + this.#move.leg;
     const a = 34 * r * s, th = 100 * r * s, breath = Math.sin(time * 1.5) * 0.004;
     const hy = 0.08 + l1 * Math.cos(a) + l2 * Math.cos(th) - (barbel ? 0.012 : 0.004), hz = 0.02 * (1 - s) + (l1 * Math.sin(a) - l2 * Math.sin(th)) * 0.9;
     let lean = 2 * r;
@@ -230,12 +395,12 @@ export class Body {
     const neck = in_(0, 1.53, -0.01), upright = new THREE.Vector3(0, Math.cos(lean * 0.4), Math.sin(lean * 0.4)); this.#place(2, neck, neck.clone().add(upright), new THREE.Vector3(0, -upright.z, upright.y));
     if (barbel) this.bar.copy(in_(0, 1.46, -0.105));
     for (const [c, il, ik] of [[1, 3, 7], [-1, 5, 10]]) {
-      const hip = in_(JOINT.pelvis[0] * c, 0.93, 0), heel = new THREE.Vector3(width * c, 0.08, 0), to = new THREE.Vector3(Math.sin(open) * c, 0, Math.cos(open)), knee = this.#bend(heel, hip.clone(), l1, l2, to);
+      const hip = in_((JOINT.pelvis[0] + this.#move.leg) * c, 0.93, 0), heel = new THREE.Vector3(width * c, 0.08, 0), to = new THREE.Vector3(Math.sin(open) * c, 0, Math.cos(open)), knee = this.#bend(heel, hip.clone(), l1, l2, to);
       this.#place(ik, hip, knee, to); this.#place(ik + 1, knee, heel, to); this.#place(ik + 2, heel, heel.clone().setY(0), to);
-      const shoulder = in_(SHOULDER[0] * c, SHOULDER[1] + breath, SHOULDER[2]), u1 = vec(SHOULDER).distanceTo(vec(ELBOW)), u2 = vec(ELBOW).distanceTo(vec(HAND));
-      const hand = barbel ? new THREE.Vector3(0.43 * c, this.bar.y - 0.05, this.bar.z + 0.025) : new THREE.Vector3(0.3 * c, hy - 0.06 + breath, hz + 0.05), pole = barbel ? new THREE.Vector3(0.25 * c, -1, -0.45) : new THREE.Vector3(0.5 * c, 0, -1);
+      const shoulder = in_((SHOULDER[0] + this.#move.arm) * c, SHOULDER[1] + breath, SHOULDER[2]), u1 = vec(SHOULDER).distanceTo(vec(ELBOW)), u2 = vec(ELBOW).distanceTo(vec(HAND));
+      const hand = barbel ? new THREE.Vector3(0.43 * c, this.bar.y - 0.05, this.bar.z + 0.025) : new THREE.Vector3(Math.max(0.3, this.#wide + 0.085) * c, hy - 0.06 + breath, hz + 0.05), pole = barbel ? new THREE.Vector3(0.25 * c, -1, -0.45) : new THREE.Vector3(0.5 * c, 0, -1);
       const elbow = this.#bend(shoulder, hand, u1, u2, pole), dp = barbel ? new THREE.Vector3(-0.2 * c, 0.3, 1) : new THREE.Vector3(0.35 * c, 0, 1); this.#place(il, shoulder, elbow, dp); this.#place(il + 1, elbow, hand, dp);
     }
   }
-  remove() { this.mesh.material.dispose(); this.mesh.skeleton.dispose(); this.group.removeFromParent(); }
+  remove() { this.#geo.dispose(); this.mesh.material.dispose(); this.mesh.skeleton.dispose(); this.group.removeFromParent(); }
 }

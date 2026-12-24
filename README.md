@@ -22,7 +22,8 @@ You coach one virtual person for weeks or years. Their body changes because of t
 
 - **Slide a barbell through five simulated years.** The plates, the muscles and the body fat of the 3D lifter come from the simulation.
 - **Six questions.** Guess first, then see the result, the reasons, the limits and the sources. For example: does four times the training give four times the muscle?
-- **Your own experiment.** Four characters, up to four plans side by side, up to five years, and a new branch from any day.
+- **Your own character.** Set sex, age, height, weight and body fat for the simulation, and chest, waist, hips, arm and thigh for the figure.
+- **Your own experiment.** Your character or five ready ones, up to four plans side by side, up to five years, and a new branch from any day.
 - **Open the model.** All 177 parameters with their plausible range, reason and source.
 
 It is one HTML file. It has no account and no tracking, and it sends nothing you enter anywhere.
@@ -34,7 +35,8 @@ FORMA is an educational model. Its characters are virtual and adult, and the mod
 - 81 of the 177 parameters are our own assumptions. They are labelled as such.
 - Most of the 108 sources have only been read as abstracts.
 - Some targets from the literature are missed. They are listed in the [validation report](docs/reports/M1-validation.md).
-- The shape of the 3D body is an illustration. Only muscle growth and fat mass come from the simulation.
+- The shape of the 3D body is an illustration. Muscle growth and fat mass come from the simulation. Where they sit on the body is drawn by hand, and tape measurements never enter the simulation.
+- By default the change in shape is drawn 3× larger than the model predicts, so that it can be seen. The page says so, and one button switches to real size.
 
 If thoughts about food, weight or exercise are getting in the way of daily life, please talk to a doctor or psychologist.
 

@@ -43,7 +43,7 @@ A change to the model raises `kModelVersion` and updates the hashes with an expl
 - **TypeScript without a UI framework**, plus [three.js](https://threejs.org) for the 3D gym. esbuild bundles them into one HTML file.
 - **The simulation runs in the page.** Ranges for many people run in a Web Worker, so the page stays responsive.
 - **Going back in time** means calculating again from day 0.
-- **The 3D gym** draws bodies from simulated muscle and fat. The body is procedural and needs no downloaded model. Charts stay flat, because 3D charts are harder to read accurately.
+- **The 3D gym** draws bodies from simulated muscle and fat. The body is procedural and needs no downloaded model. Its volume is fitted to body weight and fat with fixed densities for fat and lean tissue, and its shape changes with every muscle. Colour carries no data on the body. Charts stay flat, because 3D charts are harder to read accurately.
 - **No 3D? No problem.** Without WebGL the page still works. With reduced motion, the scene stands still.
 - **Private.** A strict content security policy blocks network connections. Experiments are saved in the browser's local storage, and one button deletes them.
 

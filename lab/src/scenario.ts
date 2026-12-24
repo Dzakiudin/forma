@@ -15,6 +15,7 @@ export const PERSON: Record<string, Spec> = {
   sari: { sex: 1, age: 29, height: 162, weight: 60, fat: 0.29, activity: 1 },
   tono: { sex: 0, age: 41, height: 172, weight: 84, fat: 0.3, activity: 0.9 },
   wulan: { sex: 1, age: 63, height: 156, weight: 62, fat: 0.37, activity: 0.9 },
+  raka: { sex: 0, age: 22, height: 175, weight: 60, fat: 0.13, activity: 1 },
 };
 const chooseLimit = (x: number, a: boolean, b: boolean): 0 | 1 | 2 => (a ? 0 : b ? 1 : 2);
 
@@ -89,13 +90,24 @@ export function branched(origin: Branch, day: number, letter: string): Branch {
   return { letter, name: '', phase: [...earlier, { ...now, begin: day }] };
 }
 /** An experiment from storage; null when its shape is not recognised. */
-export function readExperiment(x: any): Experiment | null {
-  const num = (v: unknown, a: number, b: number) => typeof v === 'number' && v >= a && v <= b;
+const within = (v: unknown, a: number, b: number) => typeof v === 'number' && v >= a && v <= b;
+const goodSpec = (s: any): boolean => (s.sex === 0 || s.sex === 1) && within(s.age, 18, 80) && within(s.height, 145, 205) && within(s.weight, 40, 180) && within(s.fat, 0.05, 0.6) && within(s.activity, 0.5, 2);
+/** The character on the home page. `girth` holds only the tape measurements a person set by hand; they shape the figure, never the simulation. */
+export type Own = { spec: Spec; girth: Partial<Record<'chest' | 'waist' | 'hips' | 'arm' | 'thigh', number>>; from: string };
+export function readCharacter(x: any): Own | null {
   try {
-    const s = x.spec, good = (s.sex === 0 || s.sex === 1) && num(s.age, 18, 80) && num(s.height, 145, 205) && num(s.weight, 40, 180) && num(s.fat, 0.05, 0.6) && num(s.activity, 0.5, 2)
-      && num(x.day, 14, 1820) && num(x.seed, 1, 1e9) && x.branch.length >= 1 && x.branch.length <= 4
+    if (!goodSpec(x.spec)) return null;
+    const girth: Own['girth'] = {}, { sex, age, height, weight, fat, activity } = x.spec;
+    for (const k of ['chest', 'waist', 'hips', 'arm', 'thigh'] as const) if (within(x.girth?.[k], 10, 250)) girth[k] = x.girth[k];
+    return { spec: { sex, age, height, weight, fat, activity }, girth, from: x.from in PERSON ? x.from : 'own' };
+  } catch { return null; }
+}
+export function readExperiment(x: any): Experiment | null {
+  try {
+    const s = x.spec, good = goodSpec(s)
+      && within(x.day, 14, 1820) && within(x.seed, 1, 1e9) && x.branch.length >= 1 && x.branch.length <= 4
       && x.branch.every((c: any, i: number) => 'ABCD'.includes(c.letter) && c.letter.length === 1 && x.branch.findIndex((d: any) => d.letter === c.letter) === i && typeof c.name === 'string' && c.phase.length >= 1 && c.phase.length <= 12 && c.phase[0].begin === 0
-        && c.phase.every((h: any, k: number) => (k === 0 || h.begin > c.phase[k - 1].begin) && num(h.begin, 0, 1820) && num(h.set, 0, 30) && num(h.load, 0.3, 1) && num(h.offset, -750, 1500) && num(h.carb, 0, 0.9) && num(h.protein, 0, 4) && num(h.sleep, 0, 12) && num(h.cardio, 0, 420) && num(h.intensity, 0, 1)));
+        && c.phase.every((h: any, k: number) => (k === 0 || h.begin > c.phase[k - 1].begin) && within(h.begin, 0, 1820) && within(h.set, 0, 30) && within(h.load, 0.3, 1) && within(h.offset, -750, 1500) && within(h.carb, 0, 0.9) && within(h.protein, 0, 4) && within(h.sleep, 0, 12) && within(h.cardio, 0, 420) && within(h.intensity, 0, 1)));
     return good ? { spec: { ...s }, day: x.day, seed: x.seed, branch: x.branch.map((c: any) => ({ letter: c.letter, name: c.name.slice(0, 40), phase: c.phase.map((h: any) => ({ ...h })) })) } : null;
   } catch { return null; }
 }

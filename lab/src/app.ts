@@ -1,6 +1,6 @@
 // FORMA Lab screens. Lines are computed on the page (a few milliseconds); the 200-person bands come from background workers.
 import { USUAL_PHASE, stepFor, METRIC, Engine, valueAt, pairedDifference, type Phase, type Track, type Metric, type Band } from './engine.ts';
-import { readExperiment, branchDiff, branched, PERSON, SETTINGS, hundredPeople, SCENARIO, type Num, type Branch, type Experiment, type Scenario } from './scenario.ts';
+import { readCharacter, readExperiment, branchDiff, branched, PERSON, SETTINGS, hundredPeople, SCENARIO, type Num, type Own, type Branch, type Experiment, type Scenario } from './scenario.ts';
 import { drawLines, niceStep, escape, platesFor, stackDots, type Series } from './chart.ts';
 import { deleteAll, restore, save } from './save.ts';
 declare const DATA: any;
@@ -80,9 +80,9 @@ function compute() {
 function open(id: string) {
   const scn = SCENARIO.find((s) => s.id === id) ?? null;
   const length = scn ? null : readExperiment(S.sandbox);
-  const p = scn ? copy(scn.experiment) : length ?? { spec: PERSON.bima, day: 364, seed: 1, branch: [{ letter: 'A', name: '', phase: [{ ...USUAL_PHASE }] }, { letter: 'B', name: '', phase: [{ ...USUAL_PHASE }] }] };
+  const p = scn ? copy(scn.experiment) : length ?? { spec: draft.spec, day: 364, seed: 1, branch: [{ letter: 'A', name: '', phase: [{ ...USUAL_PHASE }] }, { letter: 'B', name: '', phase: [{ ...USUAL_PHASE }] }] };
   B = { scn, p: copy(p), round: scn ? 'guess' : 'result', guess: -1, metric: scn?.metric ?? 'muscle', day: scn?.dayOpen ?? p.day, edit: !scn, changed: !scn, track: [], band: [], person: '', actual: false };
-  B.person = Object.keys(PERSON).find((k) => JSON.stringify(PERSON[k]) === JSON.stringify(B!.p.spec)) ?? '';
+  B.person = personOf(B.p.spec);
   if (scn && !S.opened.includes(id)) use({ opened: [...S.opened, id] });
   if (scn?.shape !== 'dot') compute(); else ++serial;
 }
@@ -124,68 +124,130 @@ let stage: any;
 function openStage() {
   if (stage !== undefined) return stage;
   stage = (globalThis as any).FormaStage?.openStage(isCalm()) ?? null;
-  if (stage) { stage.theme(isDark()); stage.board(['FORMA', 'Join the team', T('home.team.dev')]); stage.onError = () => { stage = null; route(false); }; }
+  if (stage) { stage.theme(isDark()); stage.board(['Join the team']); stage.onError = () => { stage = null; route(false); }; }
   return stage;
 }
 const paramValue = (id: string): number => DATA.parameter.find((x: any) => x.id === id).value;
-/** Growth of each muscle relative to its size on day one, and fat mass, all from the simulation. */
-function bodyLook(spec: Experiment['spec'], phase: Phase[], track: Track, day: number, seed = 1) {
-  const h = Math.max(0, Math.min(day, track.end)), start = spec.weight * (1 - spec.fat) * paramValue(spec.sex ? 'muscle_lean_ratio_female' : 'muscle_lean_ratio_male');
+/** The body at one moment: growth of each muscle relative to its size on day one, and fat mass, all from the simulation. `times` enlarges the change for the eye only. */
+function bodyLook(who: Pick<Own, 'spec' | 'girth'>, phase: Phase[], track: Track, day: number, seed = 1, times = 1) {
+  const { spec } = who, h = Math.max(0, Math.min(day, track.end)), start = spec.weight * (1 - spec.fat) * paramValue(spec.sex ? 'muscle_lean_ratio_female' : 'muscle_lean_ratio_male'), fat0 = spec.weight * spec.fat;
   const kg = h > 0 ? engine.why(spec, phase, 0, h, seed).muscle : DATA.muscle.map(() => 0);
-  return { growth: kg.map((x: number, i: number) => x / (start * DATA.muscle[i].share)), fatKg: valueAt(track, h, 'fat') };
+  return { growth: kg.map((x: number, i: number) => (times * x) / (start * DATA.muscle[i].share)), fatKg: Math.max(1, fat0 + times * (valueAt(track, h, 'fat') - fat0)), build: { female: spec.sex === 1, height: spec.height, weight: spec.weight, fat: spec.fat, girth: who.girth } };
 }
-let bodyScale = { serial: -1, value: 0.3 };
+const shapes = (): any => (globalThis as any).FormaStage;
+/** How many times larger than the model predicts the change in shape is drawn. The page always says which one is on. */
+let times = 3;
+const timesButtons = () => `<div class="choices" role="group" aria-label="${H('shape.label')}">${[1, 3].map((n) => `<button data-times="${n}" aria-pressed="${times === n}">${H('shape.' + n)}</button>`).join('')}</div>`;
 function refreshBodies() {
   if (!B || !stage || !el('bodies')) return;
-  const { p } = B, css = getComputedStyle(document.documentElement);
-  const figures = p.branch.map((c, i) => ({ ...bodyLook(p.spec, c.phase, B!.track[i], B!.day, p.seed), female: p.spec.sex === 1, height: p.spec.height, colour: css.getPropertyValue('--w' + branchColour(c.letter)).trim(), letter: c.letter }));
-  if (bodyScale.serial !== serial) bodyScale = { serial, value: Math.max(0.05, ...p.branch.flatMap((c, i) => bodyLook(p.spec, c.phase, B!.track[i], p.day, p.seed).growth)) };
-  stage.compare(figures, bodyScale.value);
-  const gap = (globalThis as any).FormaStage.Stage.visibleGap(figures);
+  const { p } = B, css = getComputedStyle(document.documentElement), who = { spec: p.spec, girth: B.person === 'own' ? draft.girth : {} };
+  const look = (n: number) => p.branch.map((c, i) => ({ ...bodyLook(who, c.phase, B!.track[i], B!.day, p.seed, n), colour: css.getPropertyValue('--w' + branchColour(c.letter)).trim(), letter: c.letter }));
+  stage.compare(look(times));
+  const gap = shapes().tapeGap(look(1));
   el('bodyTitle').textContent = T('body.title', { h: dayName(B.day, p.day).toLowerCase() });
-  el('bodyNote').textContent = `${p.branch.length > 1 && gap < 3 ? T('body.small', { n: Math.max(1, Math.ceil(gap)) }) + ' ' : ''}${T('body.colour', { n: num(100 * bodyScale.value, 0) })} ${T('body.note')}`;
+  el('bodyNote').textContent = `${p.branch.length > 1 ? T('body.gap', { n: num(gap, 1) }) + ' ' : ''}${T(times > 1 ? 'shape.large' : 'shape.real')} ${T('body.note')}`;
 }
+
+// ---------- the character ----------
+const LIMIT = { age: [18, 80], height: [145, 205], weight: [40, 180], fat: [6, 60] } as const, TAPE = ['chest', 'waist', 'hips', 'arm', 'thigh'] as const;
+const preset = (k: string): Own => ({ spec: { ...PERSON[k] }, girth: {}, from: k });
+/** What the controls show. A body the model cannot run stays here and is never simulated or stored. */
+let draft: Own = readCharacter(S.character) ?? preset('raka');
+const same = (a: unknown, b2: unknown) => JSON.stringify(a) === JSON.stringify(b2);
+const personOf = (spec: Experiment['spec']): string => (draft.from === 'own' && same(spec, draft.spec) ? 'own' : Object.keys(PERSON).find((k) => same(PERSON[k], spec)) ?? '');
+const fieldValue = (k: string) => (k === 'fat' ? Math.round(draft.spec.fat * 100) : (draft.spec as any)[k]);
+const fieldText = (k: string, x: number) => T('own.' + k + '.value', { n: num(x, 0) });
+const ownRow = (kind: string, k: string, min: number, max: number, value: number) => `<div class="row"><label for="own-${k}">${H('own.' + k)}</label><output data-shows="${k}">${escape(fieldText(kind === 'girth' ? 'girth' : k, value))}</output><input type="range" id="own-${k}" data-${kind}="${k}" min="${min}" max="${max}" step="1" value="${value}"></div>`;
+const personOptions = (at: string) => `${at === 'own' || draft.from === 'own' ? `<option value="own"${at === 'own' ? ' selected' : ''}>${H('person.own')}</option>` : ''}${Object.keys(PERSON).map((k) => `<option value="${k}"${k === at ? ' selected' : ''}>${H('person.' + k)}</option>`).join('')}`;
+function characterPanel(): string {
+  return `<h2 tabindex="-1">${H('own.title')}</h2><p>${H('own.content')}</p><div class="pair"><label>${H('own.from')}<select id="ownFrom">${personOptions(draft.from)}</select></label><label>${H('own.sex')}<select id="ownSex">${[0, 1].map((x) => `<option value="${x}"${x === draft.spec.sex ? ' selected' : ''}>${H('own.sex.' + x)}</option>`).join('')}</select></label></div>
+    <div class="own-grid">${(Object.keys(LIMIT) as (keyof typeof LIMIT)[]).map((k) => ownRow('own', k, LIMIT[k][0], LIMIT[k][1], fieldValue(k))).join('')}</div><p class="remark" id="ownProblem" role="alert" hidden></p>
+    <details class="tape" id="ownTape"${innerWidth > 760 || tapeIsOpen ? ' open' : ''}><summary>${H('own.tape')}</summary><div class="own-grid">${TAPE.map((k) => ownRow('girth', k, 0, 1, 0)).join('')}</div><p class="note" id="ownVolume"></p><button class="plain" data-action="tape">${H('own.tape.reset')}</button></details>
+    <div class="actions"><button data-action="try">${H('own.try')}</button></div><p class="note">${H('own.note')}</p>`;
+}
+let tapeIsOpen = false;
+/** Why the model refuses a body, in words. */
+function bodyProblem(s: Own['spec']): string {
+  const bmi = s.weight / (s.height / 100) ** 2, low = paramValue(s.sex ? 'fat_min_female' : 'fat_min_male') + paramValue('start_fat_margin');
+  if (bmi < paramValue('bmi_start_min')) return T('own.light', { h: s.height, w: num(Math.ceil(paramValue('bmi_start_min') * (s.height / 100) ** 2), 0) });
+  if (bmi > paramValue('bmi_max')) return T('own.heavy', { h: s.height, w: num(Math.floor(paramValue('bmi_max') * (s.height / 100) ** 2), 0) });
+  return s.fat < low ? T('own.lean', { n: num(100 * low, 0) }) : T('own.cannot');
+}
+function refreshCharacter() {
+  if (!el('ownTape')) return;
+  for (const k of Object.keys(LIMIT)) { const v = fieldValue(k), g = el<HTMLInputElement>('own-' + k), t = fieldText(k, v); g.value = String(v); g.setAttribute('aria-valuetext', t); document.querySelector(`[data-shows="${k}"]`)!.textContent = t; }
+  el<HTMLSelectElement>('ownSex').value = String(draft.spec.sex); el('ownFrom').innerHTML = personOptions(draft.from);
+  const problem = engine.track(draft.spec, HOME_PHASE, 14).end < 0; el('ownProblem').hidden = !problem; el('ownProblem').textContent = problem ? bodyProblem(draft.spec) : '';
+  document.querySelector<HTMLButtonElement>('[data-action="try"]')!.disabled = problem;
+  if (problem || !shapes()) { el('ownTape').hidden = !shapes(); return; }
+  const w = { female: draft.spec.sex === 1, height: draft.spec.height, weight: draft.spec.weight, fat: draft.spec.fat }, auto = shapes().fitBuild(w).girth;
+  for (const k of TAPE) {
+    const min = Math.round(auto[k] * 0.75), max = Math.round(auto[k] * 1.25), g = el<HTMLInputElement>('own-' + k); if (draft.girth[k]) draft.girth[k] = Math.min(max, Math.max(min, draft.girth[k]!));
+    const v = Math.round(draft.girth[k] ?? auto[k]), t = fieldText('girth', v); g.min = String(min); g.max = String(max); g.value = String(v); g.setAttribute('aria-valuetext', t); document.querySelector(`[data-shows="${k}"]`)!.textContent = t;
+  }
+  const set = Object.keys(draft.girth).length > 0, kg = shapes().fitBuild({ ...w, girth: draft.girth }).looksLikeKg;
+  document.querySelector<HTMLButtonElement>('[data-action="tape"]')!.hidden = !set;
+  el('ownVolume').textContent = set && Math.abs(kg / w.weight - 1) > 0.03 ? T('own.volume', { a: num(kg, 0), b: num(w.weight, 0) }) : T('own.tape.note');
+  const now = readCharacter(draft)!; if (!same(now.spec, star.spec) || !homeTrack) homeTrack = engine.track(now.spec, HOME_PHASE, HOME_DAYS);
+  star = now; clearTimeout(pauseOwn); pauseOwn = window.setTimeout(() => use({ character: now }), 300); refreshHome();
+}
+let star: Own = readCharacter(draft)!, pauseOwn = 0, frameOwn = 0;
+const changeCharacter = () => { cancelAnimationFrame(frameOwn); frameOwn = requestAnimationFrame(refreshCharacter); };
 
 // ---------- home ----------
 const REPO = 'https://github.com/Dzakiudin/forma';
 const HOME_DAYS = 1820, HOME_PHASE: Phase[] = [{ ...USUAL_PHASE, set: 12 }];
-let homeTrack: Track | null = null, homeDay = 364, homePause = 0;
+let homeTrack: Track | null = null, homeDay = 0, homePause = 0, editing = false, introRun = 0, introSeen = false;
+const starName = () => (star.from === 'own' ? T('person.own') : T('person.' + star.from).split(',')[0]);
 function homeScreen() {
-  homeTrack ??= engine.track(PERSON.bima, HOME_PHASE, HOME_DAYS);
+  homeTrack ??= engine.track(star.spec, HOME_PHASE, HOME_DAYS);
   const slider = `<input class="time" type="range" data-home-day min="0" max="${HOME_DAYS}" step="7" value="${homeDay}" aria-label="${H('time.label')}">`, away = 'target="_blank" rel="noopener noreferrer"', known = S.opened.includes('hundred');
   el('content').innerHTML = `<div class="journey${stage !== null && 'WebGL2RenderingContext' in window ? ' live' : ''}" id="journey"><div class="scene" id="scene"><div class="flat" id="flat"></div></div><div class="steps">
-    <section class="step hero"><div class="panel"><h1>${H('title.home')}</h1><p class="lead">${H('home.content')}</p><div class="offset"><output id="homeNumber"></output>${slider}</div><p class="purpose">${H('home.purpose')} <a href="#team" data-jump="team">${H('home.purpose.link')}</a></p></div></section>
-    <section class="step right"><div class="panel"><h2>${H('home.muscle.title')}</h2><p id="homeMuscle"></p><ul class="grown" id="homeGrown"></ul>${slider}<p class="note">${H('home.muscle.note')}</p></div></section>
+    <section class="step hero"><div class="panel"><h1>${H('title.home')}</h1><p class="lead" id="homeLead"></p><div class="offset"><output id="homeNumber"></output>${slider}</div><p class="note" data-shape></p><p class="purpose">${H('home.purpose')} <a href="#team" data-jump="team">${H('home.purpose.link')}</a></p></div></section>
+    <section class="step right" id="character"><div class="panel">${characterPanel()}</div></section>
+    <section class="step"><div class="panel"><h2>${H('home.muscle.title')}</h2><p id="homeMuscle"></p><ul class="grown" id="homeGrown"></ul><p id="homeTape"></p>${slider}${timesButtons()}<p class="note"><span data-shape></span> ${H('home.shape.note')} ${H('home.muscle.note')}</p></div></section>
     <section class="step"><div class="panel"><h2>${H('home.hundred.title')}</h2><p id="homeHundred" role="status"></p>${known ? `<div class="choices" role="group"><button data-truth="0" aria-pressed="true">${H('hundred.measured')}</button><button data-truth="1" aria-pressed="false">${H('hundred.actual')}</button></div>` : ''}<a class="button${known ? ' secondary' : ''}" href="#/hundred">${H(known ? 'home.hundred.again' : 'home.hundred.link')}</a></div></section>
     <section class="step"><div class="panel"><h2>${H('home.choose')}</h2><ul class="question">${SCENARIO.map((s) => `<li><a href="#/${s.id}"><span class="q">${H(s.id + '.question')}</span><span class="note">${H(s.id + '.length')}${S.opened.includes(s.id) ? `, ${H('home.opened').toLowerCase()}` : ''}</span></a></li>`).join('')}</ul>
       <a class="own" href="#/sandbox"><b>${H('home.sandbox')}</b><span>${H('home.sandbox.content')}</span></a></div></section>
     <section class="step" id="team"><div class="panel"><h2 tabindex="-1">${H('home.team.title')}</h2><p>${H('home.team.1')}</p><p>${H('home.team.2')}</p><p>${H('home.team.list')}</p><ul class="roles">${['a', 'b', 'c', 'd'].map((x) => `<li>${H('home.team.' + x)}</li>`).join('')}</ul><div class="actions"><a class="button" href="${REPO}/discussions" ${away}>${H('home.team.join')}</a><a class="button secondary" href="${REPO}" ${away}>${H('home.team.source')}</a></div><p class="note">${H('home.team.dev')}</p></div></section></div></div>`;
-  document.querySelectorAll<HTMLInputElement>('[data-home-day]').forEach((g) => { g.oninput = () => { homeDay = Number(g.value); refreshHome(); }; });
+  document.querySelectorAll<HTMLInputElement>('[data-home-day]').forEach((g) => { g.onpointerdown = stopIntro; g.oninput = () => { stopIntro(); homeDay = Number(g.value); refreshHome(); }; });
   refreshHome();
   // The text and the flat barbell are on screen first; the 3D gym takes about a second to build.
   requestAnimationFrame(() => setTimeout(() => {
     if (!el('journey')) return;
     if (openStage()) { stage.attach(el('scene'), 'home'); } else el('journey').classList.remove('live');
-    refreshHome(); refreshHomeHundred(false); journey();
+    refreshCharacter(); refreshHome(); refreshHomeHundred(false); journey(); intro();
   }));
 }
 function refreshHome() {
-  const kg = valueAt(homeTrack!, homeDay, 'squat'), time = dayName(homeDay, HOME_DAYS), t = T('home.num', { year: homeDay === 0 ? T('home.start') : time, kg: num(kg, 0) });
-  el('homeNumber').textContent = t;
+  const now = () => { const at = Math.min(homeDay, homeTrack!.end); return { at, kg: valueAt(homeTrack!, at, 'squat') }; }, time = dayName(homeDay, HOME_DAYS), t = T('home.num', { year: homeDay === 0 ? T('home.start') : time, kg: num(now().kg, 0) });
+  el('homeNumber').textContent = t; el('homeLead').textContent = star.from === 'own' ? T('home.content.own') : T('home.content', { name: starName() });
   document.querySelectorAll<HTMLInputElement>('[data-home-day]').forEach((g) => { g.value = String(homeDay); g.setAttribute('aria-valuetext', t); g.style.setProperty('--content', String(homeDay / HOME_DAYS)); });
-  if (!stage) el('flat').innerHTML = drawBarbell(kg);
+  if (!stage) el('flat').innerHTML = drawBarbell(now().kg);
   if (homePause) return;
   homePause = window.setTimeout(() => {
     homePause = 0; if (!el('homeGrown')) return;
-    const look = bodyLook(PERSON.bima, HOME_PHASE, homeTrack!, homeDay);
-    stage?.lifter(platesFor(valueAt(homeTrack!, homeDay, 'squat')), look);
-    el('homeMuscle').textContent = homeDay ? T('home.muscle', { time: duration(homeDay), kg: num(valueAt(homeTrack!, homeDay, 'muscle'), 1) }) : T('home.muscle.empty');
+    const { at, kg } = now();
+    const look = (n: number, d = at) => bodyLook(star, HOME_PHASE, homeTrack!, d, 1, n);
+    // While the character is being set up, the figure shows day one, which is what the controls describe.
+    stage?.lifter(platesFor(editing ? valueAt(homeTrack!, 0, 'squat') : kg), look(times, editing ? 0 : at));
+    el('homeMuscle').textContent = at < homeDay ? T('home.stopped', { time: duration(at) }) : homeDay ? T('home.muscle', { name: starName(), time: duration(homeDay), kg: num(valueAt(homeTrack!, at, 'muscle'), 1) }) : T('home.muscle.empty');
+    if (shapes()) { const a = shapes().measure(look(1, 0)), z = shapes().measure(look(1)), cm = (k: string) => ({ ['a' + k]: num(a[k], 0), ['b' + k]: num(z[k], 0) }); el('homeTape').textContent = homeDay ? T('home.tape', { ...cm('arm'), ...cm('thigh'), ...cm('chest') }) : ''; }
+    document.querySelectorAll('[data-shape]').forEach((q) => { q.textContent = stage ? T(times > 1 ? 'shape.large' : 'shape.real') : ''; });
     el('homeGrown').innerHTML = [1, 2, 3, 4, 5].map((y) => {
-      const from = (y - 1) * 364, to = Math.min(homeDay, y * 364), kg = to > from ? valueAt(homeTrack!, to, 'muscle') - valueAt(homeTrack!, from, 'muscle') : NaN;
+      const from = (y - 1) * 364, to = Math.min(at, y * 364), kg = to > from ? valueAt(homeTrack!, to, 'muscle') - valueAt(homeTrack!, from, 'muscle') : NaN;
       return `<li${to > from ? '' : ' class="ahead"'}><span>${H('time.year', { n: y })}</span><b>${num(kg, 1, true)}${to > from ? ' kg' : ''}</b></li>`;
     }).join('');
   }, 60);
 }
+/** Once per visit the slider runs from day one to year three, so the change is seen before anyone touches it. */
+function intro() {
+  if (introSeen || !stage || isCalm() || !el('journey') || el<HTMLDialogElement>('dialog').open) return;
+  introSeen = true; const t0 = performance.now(), length = 4500;
+  const step = (t: number) => { if (!el('journey')) return; const x = Math.min(1, Math.max(0, (t - t0 - 600) / length)); homeDay = Math.round((1092 * x * x * (3 - 2 * x)) / 7) * 7; refreshHome(); introRun = x < 1 ? requestAnimationFrame(step) : 0; };
+  introRun = requestAnimationFrame(step);
+}
+const stopIntro = () => { introSeen = true; cancelAnimationFrame(introRun); introRun = 0; };
 /** A length of time in words, such as "1 year and 3 months". */
 function duration(day: number): string {
   if (day < 84) return T('for.week', { n: Math.round(day / 7) }).replace(/^1 weeks/, '1 week');
@@ -207,6 +269,7 @@ function journey() {
   let i = 0; while (i < at.length - 1 && at[i + 1] <= middle) i++;
   const f = i === at.length - 1 ? 0 : Math.min(1, Math.max(0, ((middle - at[i]) / (at[i + 1] - at[i]) - 0.28) / 0.44));
   stage.scroll(isCalm() ? Math.round(i + f) : i + f);
+  if ((Math.round(i + f) === 1) !== editing) { editing = !editing; refreshHome(); }
 }
 
 // ---------- experiment ----------
@@ -223,7 +286,7 @@ function experimentScreen() {
     : `<section class="desk"><div class="primary"><fieldset class="chip"><legend>${H('metric.choose')}</legend>${shownMetrics().map((m) => `<label><input type="radio" name="metric" value="${m}"${m === B!.metric ? ' checked' : ''}><span>${H('metric.' + m)}</span></label>`).join('')}</fieldset>
       <p class="note" id="metricNote"></p><div class="chart" id="chart"></div><div class="tip" id="tip" hidden></div>
       <div class="lanes" id="lanes"></div><div class="offset"><input class="time" type="range" id="day" min="0" max="${p.day}" step="${p.day <= 28 ? 1 : 7}" value="${B!.day}" aria-label="${H('time.label')}"><button class="play" data-action="play">${H('time.play')}</button><output id="dayName"></output></div><div id="guard"></div><div class="actions" id="actions"></div><div id="edit"></div></div>
-      <aside><div class="bodies" id="bodies" hidden><h2 id="bodyTitle"></h2><div class="scene"></div><p class="note" id="bodyNote"></p></div><div id="value"></div><div id="why"></div></aside></section>`;
+      <aside><div class="bodies" id="bodies" hidden><h2 id="bodyTitle"></h2><div class="scene"></div>${timesButtons()}<p class="note" id="bodyNote"></p></div><div id="value"></div><div id="why"></div></aside></section>`;
   el('content').innerHTML = `<div class="start"><div>${heading}</div><div id="conclusion"></div></div>${body}<div id="all"></div><section class="certainty" id="certainty"></section>`;
   if (dot) refreshDot(); else { if (openStage()) { el('bodies').hidden = false; stage.attach(document.querySelector('#bodies .scene'), 'compare'); } editScreen(); refresh(); }
   refreshText();
@@ -356,7 +419,7 @@ function editScreen() {
   if (!B!.edit) { w.innerHTML = ''; return; }
   const { p } = B!, key = ['set', 'offset', 'sleep', ...(S.level === 'simple' ? [] : ['protein', 'cardio']), ...(S.level === 'lab' ? ['load', 'carb', 'intensity'] : [])];
   const length = [...new Set([84, 168, 364, 1092, 1820, p.day])].sort((x, y) => x - y);
-  w.innerHTML = `<section class="edit"><div class="upper"><label>${H('person.title')}<select id="person">${B!.person ? '' : `<option value="" selected>${p.spec.age}, ${num(p.spec.weight, 0)} kg</option>`}${Object.keys(PERSON).map((k) => `<option value="${k}"${k === B!.person ? ' selected' : ''}>${H('person.' + k)}</option>`).join('')}</select></label><label>${H('edit.length')}<select id="length">${length.map((h) => `<option value="${h}"${h === p.day ? ' selected' : ''}>${H('edit.length.' + h)}</option>`).join('')}</select></label><p class="note">${H('person.content', { t: p.spec.height, b: p.spec.weight })}</p></div>
+  w.innerHTML = `<section class="edit"><div class="upper"><label>${H('person.title')}<select id="person">${B!.person ? '' : `<option value="" selected>${p.spec.age}, ${num(p.spec.weight, 0)} kg</option>`}${personOptions(B!.person)}</select></label><label>${H('edit.length')}<select id="length">${length.map((h) => `<option value="${h}"${h === p.day ? ' selected' : ''}>${H('edit.length.' + h)}</option>`).join('')}</select></label><p class="note">${H('person.content', { t: p.spec.height, b: p.spec.weight, f: num(100 * p.spec.fat, 0) })} <a href="#/character">${H('own.link')}</a></p></div>
     <p id="diff" role="status"></p><div class="plan">${p.branch.map((c, n) => {
       const x = currentPhase(c);
       return `<fieldset data-branch="${n}"><legend>${plate(c.letter)} ${escape(branchName(c))}</legend><p class="note" data-applies></p>${key.map((k) => { const [a, z, l] = SLIDERS[k], v = k === 'sleep' && !(x.sleep > 0) ? 8 : (x as any)[k], id = `g-${c.letter}-${k}`; return `<div class="row"><label for="${id}">${H('edit.' + k)}</label><output data-value="${k}">${escape(settingValueText(k, (x as any)[k]))}</output><input type="range" id="${id}" data-edit="${k}" min="${a}" max="${z}" step="${l}" value="${v}" aria-valuetext="${escape(settingValueText(k, (x as any)[k]))}"></div>`; }).join('')}
@@ -426,10 +489,11 @@ function route(move = true) {
   head();
   if (id === 'engine' || id === 'about') { B = null; ++serial; id === 'engine' ? engineScreen() : aboutScreen(); }
   else if (id === 'sandbox' || SCENARIO.some((s) => s.id === id)) { if (move || !B) open(id); experimentScreen(); }
-  else { B = null; ++serial; homeScreen(); }
+  else { B = null; ++serial; editing = false; homeScreen(); }
   el('content').classList.toggle('home', !B && !!el('journey'));
   document.title = el('content').querySelector('h1')!.textContent + ' | FORMA Lab';
   if (move) { scrollTo(0, 0); el('content').focus({ preventScroll: true }); }
+  if (move && id === 'character') { const to = el('character'); to.scrollIntoView({ block: 'center' }); to.querySelector<HTMLElement>('h2')!.focus({ preventScroll: true }); }
 }
 function click(e: Event) {
   const jump = (e.target as HTMLElement).closest<HTMLElement>('[data-jump]');
@@ -438,6 +502,9 @@ function click(e: Event) {
   if (!t) return;
   const d = t.dataset;
   if (d.truth !== undefined) { refreshHomeHundred(d.truth === '1'); return; }
+  if (d.times !== undefined) { times = Number(d.times); document.querySelectorAll<HTMLElement>('[data-times]').forEach((q) => q.setAttribute('aria-pressed', String(q.dataset.times === d.times))); B ? refreshBodies() : refreshHome(); return; }
+  if (d.action === 'tape') { draft.girth = {}; refreshCharacter(); el('own-chest').focus(); return; }
+  if (d.action === 'try') { const p = readExperiment(S.sandbox) ?? copy(SCENARIO[0].experiment); use({ sandbox: { ...p, spec: star.spec }, character: star }); location.hash = '#/sandbox'; return; }
   if (d.guess !== undefined) { B!.guess = Number(d.guess); B!.round = 'result'; experimentScreen(); el('conclusion').scrollIntoView({ block: 'nearest' }); return; }
   if (d.actual !== undefined) { B!.actual = d.actual === '1'; refreshDot(); return; }
   if (d.clone !== undefined || d.split !== undefined) {
@@ -448,13 +515,15 @@ function click(e: Event) {
   else if (d.action === 'edit') { B!.edit = !B!.edit; editScreen(); refreshText(); if (B!.edit) el('edit').scrollIntoView({ block: 'nearest', behavior: isCalm() ? 'auto' : 'smooth' }); return; }
   else if (d.action === 'reset') { const id = B!.scn?.id ?? 'sandbox', guess = B!.guess; if (!B!.scn) use({ sandbox: null }); open(id); Object.assign(B!, { round: 'result', guess, edit: true }); experimentScreen(); return; }
   else if (d.action === 'other') { B!.p.seed++; refreshDot(); refreshText(); return; }
-  else if (d.action === 'delete_') { clearTimeout(pauseSave); const ok = deleteAll(store); if (ok) { S = restore(null); head(); } aboutScreen(T(ok ? 'about.deleted' : 'about.deleteFailed')); return; }
+  else if (d.action === 'delete_') { clearTimeout(pauseSave); clearTimeout(pauseOwn); const ok = deleteAll(store); if (ok) { S = restore(null); draft = preset('raka'); star = preset('raka'); homeTrack = null; head(); } aboutScreen(T(ok ? 'about.deleted' : 'about.deleteFailed')); return; }
   else return;
   markChange(); compute(); editScreen(); refresh(); refreshText();
 }
 function incoming(e: Event) {
   const t = e.target as HTMLInputElement;
   if (t.id === 'day') { stopPlay(); changeDay(Number(t.value)); }
+  else if (t.dataset.own) { const k = t.dataset.own, v = Number(t.value); (draft.spec as any)[k] = k === 'fat' ? v / 100 : v; draft.from = 'own'; changeCharacter(); }
+  else if (t.dataset.girth) { (draft.girth as any)[t.dataset.girth] = Number(t.value); draft.from = 'own'; changeCharacter(); }
   else if (t.name === 'metric') { B!.metric = t.value as Metric; refresh(); refreshText(); }
   else if (t.dataset.edit) {
     const c = B!.p.branch[Number(t.closest<HTMLElement>('[data-branch]')!.dataset.branch)];
@@ -465,8 +534,10 @@ function incoming(e: Event) {
 function onChange(e: Event) {
   const t = e.target as HTMLSelectElement;
   if (t.dataset.menu) { use({ [t.dataset.menu]: t.value } as any); if (B && !shownMetrics().includes(B.metric) && B.scn?.shape !== 'dot') B.metric = 'muscle'; route(false); document.querySelector<HTMLElement>(`[data-menu="${t.dataset.menu}"]`)?.focus(); return; }
+  if (t.id === 'ownFrom') { if (t.value !== 'own') { draft = preset(t.value); refreshCharacter(); } return; }
+  if (t.id === 'ownSex') { draft = { spec: { ...draft.spec, sex: Number(t.value) as 0 | 1 }, girth: {}, from: 'own' }; refreshCharacter(); return; }
   if (t.id === 'day') refreshText();
-  if (t.id === 'person' && t.value) { B!.p.spec = { ...PERSON[t.value] }; B!.person = t.value; }
+  if (t.id === 'person' && t.value) { B!.p.spec = { ...(t.value === 'own' ? draft.spec : PERSON[t.value]) }; B!.person = t.value; }
   else if (t.id === 'length') { B!.p.day = Number(t.value); B!.day = B!.p.day; B!.p.branch.forEach((c) => { c.phase = c.phase.filter((x) => x.begin < B!.p.day); }); }
   else return;
   markChange(); compute(); experimentScreen(); el(t.id)?.focus();
@@ -490,7 +561,7 @@ function point(e: PointerEvent) {
   try { engine = new Engine(await createForma()); } catch (g) { console.error(g); head(); el('content').innerHTML = `<h1>FORMA Lab</h1><p>${H('general.failed')}</p>`; return; }
   document.addEventListener('click', click); document.addEventListener('input', incoming); document.addEventListener('change', onChange);
   document.addEventListener('pointermove', point); document.addEventListener('pointerdown', point);
-  document.addEventListener('toggle', (e) => { const t = e.target as HTMLDetailsElement; if (t.classList?.contains('table')) tableIsOpen = t.open; if (t.dataset?.mech) t.open ? openWhy.add(t.dataset.mech) : openWhy.delete(t.dataset.mech); }, true);
+  document.addEventListener('toggle', (e) => { const t = e.target as HTMLDetailsElement; if (t.classList?.contains('table')) tableIsOpen = t.open; if (t.id === 'ownTape') tapeIsOpen = t.open; if (t.dataset?.mech) t.open ? openWhy.add(t.dataset.mech) : openWhy.delete(t.dataset.mech); }, true);
   addEventListener('hashchange', () => route());
   addEventListener('scroll', journey, { passive: true });
   for (const m of [systemDark, systemCalm]) m.addEventListener('change', () => { stage?.theme(isDark()); stage?.calm(isCalm()); });
@@ -500,7 +571,7 @@ function point(e: PointerEvent) {
   if (!S.understood) {
     const d = el<HTMLDialogElement>('dialog');
     d.innerHTML = `<h2>${H('understood.title')}</h2><p>${H('understood.content')}</p><form method="dialog"><button autofocus>${H('understood.button')}</button></form>`;
-    d.onclose = () => use({ understood: true });
+    d.onclose = () => { use({ understood: true }); intro(); };
     d.showModal();
   }
   setTimeout(() => { const u = el('announce'); u.className = 'rest'; u.textContent = T('general.rest'); }, 3600000);
