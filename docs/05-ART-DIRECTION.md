@@ -34,7 +34,7 @@ Colours come from competition weight plates.
 
 ## 4. The first place
 
-One room of about 12 × 18 metres: a squat rack, bench, deadlift area, pull-up bar, dumbbells, an exercise bike, a chalkboard and plastic chairs. The equipment is simple, well kept and enough.
+One hall of 14 × 20 metres with block windows, roof lights and a green band of wall paint. Eight stations stand along the walls, each with a chalkboard, and the middle stays free to walk. Corners for conditioning, boxing, arm wrestling and floor work are furnished but wait for their simulation, and the game says so. The equipment is simple, well kept and enough.
 
 ## 5. Movement and camera
 

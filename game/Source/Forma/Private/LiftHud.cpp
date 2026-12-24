@@ -101,6 +101,13 @@ void SLiftHud::Construct(const FArguments& Args)
 				+ SHorizontalBox::Slot().AutoWidth()[SNew(SBox).Visibility(Show(&FHudState::bStanding))[Key(TEXT("A  D"), TEXT("Stick"), Fixed(TEXT("heels, toes")))]]
 				+ SHorizontalBox::Slot().AutoWidth()[Key(TEXT("R"), TEXT("B"), Word(&FHudState::End))]]]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 10, 0, 0)[SNew(SBox).Visibility(Show(&FHudState::bHints))[Text(&FHudState::Footer, Font("Regular", 11), Quiet)]]]
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(0, 0, 0, 44)[SNew(SVerticalBox).Visibility(Show(&FHudState::bWalk))
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 12)[SNew(SBorder).BorderImage(Panel()).BorderBackgroundColor(Steel).Padding(FMargin(22, 12)).Visibility_Lambda([S] { return S->Prompt.IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })[Text(&FHudState::Prompt, Font("Bold", 20), Chalk)]]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[SNew(SBorder).BorderImage(Panel()).BorderBackgroundColor(Steel).Padding(FMargin(22, 12, 0, 12))[SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth()[Key(TEXT("W A S D"), TEXT("Left stick"), Fixed(TEXT("walk")))]
+				+ SHorizontalBox::Slot().AutoWidth()[Key(TEXT("Mouse"), TEXT("Right stick"), Fixed(TEXT("look")))]
+				+ SHorizontalBox::Slot().AutoWidth()[Key(TEXT("Shift"), TEXT("LT"), Fixed(TEXT("faster")))]
+				+ SHorizontalBox::Slot().AutoWidth()[SNew(SBox).Visibility(Show(&FHudState::bCanUse))[Key(TEXT("E"), TEXT("A"), Fixed(TEXT("train here")))]]]]]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Center).Padding(0, 0, 70, 0)[SNew(SBorder).BorderImage(Panel()).BorderBackgroundColor(Steel).Padding(FMargin(30, 26)).Visibility(Show(&FHudState::bCard))[
 			SNew(SBox).WidthOverride(440)[SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight()[Text(&FHudState::Title, Font("Bold", 30), Chalk, 440)]

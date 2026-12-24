@@ -7,6 +7,7 @@
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "GameFramework/PlayerController.h"
 #include "GymSynth.h"
 #include "HAL/FileManager.h"
@@ -63,6 +64,9 @@ namespace
 		default: return {FVector(-14, 0, 91), 480, 41};
 		}
 	}
+	/// Pictures for the automatic check of the room: x, y, direction, tilt.
+	struct FStop { double X, Y, Z, W; };
+	const FStop Stops[] = {{1560, -60, 178, -3}, {600, 40, 180, -2}, {1100, 60, -100, -4}, {760, -60, 128, -3}, {960, 330, 14, -4}, {150, 150, 25, -4}};
 	double Rounded(double Kg) { return FMath::Max(20.0, FMath::RoundToDouble(Kg / 2.5) * 2.5); }
 	FString Weight(double Kg) { return FMath::IsNearlyEqual(Kg, FMath::RoundToDouble(Kg)) ? FString::Printf(TEXT("%.0f kg"), Kg) : FString::Printf(TEXT("%.1f kg"), Kg); }
 }
@@ -104,17 +108,8 @@ void ALiftPawn::BeginPlay()
 		Part->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Gym/%s.%s"), Name, Name)));
 		Part->SetupAttachment(Root); Part->SetCollisionEnabled(ECollisionEnabled::NoCollision); Part->RegisterComponent();
 		return Part; };
-	BenchPad = Equipment(TEXT("SM_BenchPad")); BenchLegs = Equipment(TEXT("SM_BenchLegs"));
-	DipBars = Equipment(TEXT("SM_DipBars")); Chain = Equipment(TEXT("SM_BeltChain"));
-	// The model lies on the pad at the height the core uses; the pad itself is built 48 cm high.
-	for (UStaticMeshComponent* Part : {BenchPad.Get(), BenchLegs.Get()}) { Part->SetRelativeScale3D(FVector(1, 1, 0.917)); Part->SetRelativeLocation(FVector(18, 0, 0)); }
-	Chalk = NewObject<UTextRenderComponent>(this);
-	Chalk->SetupAttachment(Root); Chalk->RegisterComponent();
-	Chalk->SetHorizontalAlignment(EHTA_Left); Chalk->SetVerticalAlignment(EVRTA_TextTop);
-	Chalk->SetTextRenderColor(FColor(214, 218, 210)); Chalk->SetWorldSize(11);
-	Chalk->SetRelativeLocation(FVector(-294.f, 58, 220));
-
-	for (TActorIterator<AActor> It(GetWorld()); It; ++It) if (It->ActorHasTag(TEXT("Fan"))) Fan = *It;
+	Chain = Equipment(TEXT("SM_BeltChain"));
+	FindPlaces();
 
 	Session = forma::begin_session(forma::trained_lifter(P));
 	FString Name;
@@ -128,9 +123,12 @@ void ALiftPawn::BeginPlay()
 		Body = FMath::Clamp(Body, 0, 3);
 		bHelpBrace = true;
 		FString Wanted;
-		if (FParse::Value(Cmd, TEXT("FormaMove="), Wanted)) for (int32 I = 0; I < forma::kMoveCount; ++I) if (Wanted == UTF8_TO_TCHAR(forma::kMove[I].id)) { LoadFor.Add(I, Kg); Choose(forma::Move(I)); }
+		if (FParse::Value(Cmd, TEXT("FormaMove="), Wanted) && Wanted == TEXT("tour")) TourStop = 1;
+		else if (!Wanted.IsEmpty()) for (int32 I = 0; I < forma::kMoveCount; ++I) if (Wanted == UTF8_TO_TCHAR(forma::kMove[I].id)) { LoadFor.Add(I, Kg); Choose(forma::Move(I)); }
 	}
 	Prepare(Kg, false);
+	GoTo(false);
+	if (DemoName.IsEmpty() || TourStop > 0) { Leave(); Feet = {1560, -60}; Facing = 178; Tilt = -2; Glide = 1; }
 	if (GEngine && GEngine->GameViewport) { SAssignNew(Widget, SLiftHud).State(Hud); GEngine->GameViewport->AddViewportWidgetContent(Widget.ToSharedRef()); }
 	if (auto* Player = Cast<APlayerController>(GetController())) { Player->SetInputMode(FInputModeGameOnly()); Player->SetShowMouseCursor(false); }
 	Synth->Start();
@@ -156,6 +154,154 @@ float ALiftPawn::Held(std::initializer_list<FKey> Keys) const
 	float Most = 0;
 	for (const FKey& K : Keys) if (Player) Most = FMath::Max(Most, K.IsAnalog() ? Player->GetInputAnalogKeyState(K) : (Player->IsInputKeyDown(K) ? 1.f : 0.f));
 	return Most;
+}
+
+void ALiftPawn::FindPlaces()
+{
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		AActor* A = *It;
+		const auto MoveOf = [A] { for (int32 I = 0; I < forma::kMoveCount; ++I) if (A->ActorHasTag(UTF8_TO_TCHAR(forma::kMove[I].id))) return I; return -1; };
+		if (A->ActorHasTag(TEXT("Station"))) Places.Add(MoveOf(), A->GetActorTransform());
+		if (A->ActorHasTag(TEXT("Fan"))) Fans.Add(A);
+		if (A->ActorHasTag(TEXT("Rest"))) Rest.Add(A);
+		if (A->ActorHasTag(TEXT("Follow"))) { Follow.Add(A); FollowAt.Add(A->GetActorTransform()); }
+		if (A->ActorHasTag(TEXT("Board")))
+		{
+			auto* Text = NewObject<UTextRenderComponent>(this);
+			Text->SetupAttachment(Root); Text->SetAbsolute(true, true, true); Text->RegisterComponent();
+			Text->SetHorizontalAlignment(EHTA_Left); Text->SetVerticalAlignment(EVRTA_TextTop);
+			Text->SetTextRenderColor(FColor(214, 218, 210)); Text->SetWorldSize(11);
+			Text->SetWorldLocationAndRotation(A->GetActorTransform().TransformPosition(FVector(4, 60, 44)), A->GetActorRotation());
+			Chalk.Add(MoveOf(), Text);
+		}
+		const bool bSolid = A->ActorHasTag(TEXT("Solid")), bPost = A->ActorHasTag(TEXT("Post"));
+		if (bSolid || bPost || A->ActorHasTag(TEXT("Rest")) || A->ActorHasTag(TEXT("Later")))
+		{
+			const FBox Whole = A->GetComponentsBoundingBox(true);
+			const FVector2D At(A->GetActorLocation());
+			if (bPost) Solid.Add(FBox2D(At - 24, At + 24));
+			else if (bSolid || A->ActorHasTag(TEXT("Rest"))) Solid.Add(FBox2D(FVector2D(Whole.Min) - 20, FVector2D(Whole.Max) + 20));
+			if (A->ActorHasTag(TEXT("Later"))) Later.Add({A->Tags.Last().ToString(), FVector2D(Whole.GetCenter())});
+		}
+	}
+	if (Places.Num() != forma::kMoveCount || Places.Contains(-1)) UE_LOG(LogForma, Error, TEXT("the level has %d stations, the game needs %d"), Places.Num(), forma::kMoveCount);
+	for (int32 I = 0; I < forma::kMoveCount; ++I)
+	{
+		Places.FindOrAdd(I);
+		if (Chalk.Contains(I)) Chalk[I]->SetText(FText::FromString(FString(UTF8_TO_TCHAR(forma::kMove[I].name)).ToUpper() + TEXT("\n\n") + Words(forma::Move(I)).Cue));
+	}
+}
+
+/// To the station of the current movement.
+void ALiftPawn::GoTo(bool bGlide)
+{
+	GlideFrom = WalkView(); Glide = bGlide ? 0 : 1;
+	const FTransform& T = Places[int32(Move)];
+	SetActorTransform(T);
+	for (int32 I = 0; I < Follow.Num(); ++I) Follow[I]->SetActorTransform(FollowAt[I] * T);
+	for (AActor* A : Rest) A->SetActorHiddenInGame(A->ActorHasTag(UTF8_TO_TCHAR(Info().id)));
+	Root->SetVisibility(true, true);
+	Hud->bWalk = false; Hud->bHints = true; Hud->bCard = false;
+	Orbit = OrbitGoal = 0;
+	Prepare(Kg, false);
+}
+
+/// Away from the station, on foot.
+void ALiftPawn::Leave()
+{
+	GlideFrom = LiftView(); Glide = 0;
+	const FTransform& T = Places[int32(Move)];
+	Feet = FVector2D(T.TransformPosition(FVector(190, 40, 0))); Facing = FRotator::ClampAxis(T.Rotator().Yaw + 190); Tilt = -6;
+	Stage = EStage::Walk; StageTime = 0; Near = -1; Tremor = 0; Behind = 0; bTestDone = false;
+	for (AActor* A : Rest) A->SetActorHiddenInGame(false);
+	// The player is the person, so the body and what it held make place for the resting equipment.
+	Root->SetVisibility(false, true);
+	Camera->SetVisibility(true);
+	for (auto& Text : Chalk) Text.Value->SetVisibility(true);
+	Hud->bWalk = true; Hud->bHints = Hud->bCard = Hud->bFeet = false; Hud->Prompt.Empty();
+}
+
+FTransform ALiftPawn::WalkView() const
+{
+	const float Bob = bCalm ? 0.f : 1.1f * FMath::Sin(Steps * 2 * PI / 75);
+	return FTransform(FRotator(Tilt, Facing, 0), FVector(Feet, 0.935 * Figure.Height + Bob));
+}
+
+FTransform ALiftPawn::LiftView() const
+{
+	// Hip height, almost still. It only breathes, and closes in slightly when the bar gets stuck.
+	const FView From = ViewOf(Move);
+	const float Quiet = bCalm ? 0.f : 1.f, Yaw = FMath::DegreesToRadians(From.Yaw + Orbit), Far = From.Far - 26 * Tremor * Quiet;
+	const FVector Target = From.Target + FVector(0, 0, 0.5f * Breath * Quiet), Eye = Target + FVector(FMath::Cos(Yaw) * Far, FMath::Sin(Yaw) * Far, 6 + 0.35f * Tremor * Quiet * FMath::PerlinNoise1D(Clock * 11));
+	return FTransform((Target - Eye).Rotation(), Eye) * Places[int32(Move)];
+}
+
+/// Moves on the floor and slides along whatever is in the way.
+void ALiftPawn::StepWalk(FVector2D Wish, float Seconds)
+{
+	const auto Free = [this](const FVector2D& To) {
+		if (!Room.IsInside(To)) return false;
+		for (const FBox2D& B : Solid) if (B.IsInside(To) && !B.IsInside(Feet)) return false;
+		return true; };
+	const FVector2D Way = Wish * Seconds, Old = Feet;
+	for (const FVector2D& Part : {FVector2D(Way.X, 0), FVector2D(0, Way.Y)}) if (Free(Feet + Part)) Feet += Part;
+	Steps += (Feet - Old).Size();
+}
+
+void ALiftPawn::Walk(float Seconds)
+{
+	float Fast = 1;
+	FVector2D Go = FVector2D::ZeroVector;
+	if (auto* Player = Cast<APlayerController>(GetController()); Player && DemoName.IsEmpty())
+	{
+		float X = 0, Y = 0;
+		Player->GetInputMouseDelta(X, Y);
+		const auto Stick = [Player](const FKey& K) { const float V = Player->GetInputAnalogKeyState(K); return FMath::Abs(V) < 0.18f ? 0.f : V; };
+		Facing += X * 1.6f + Stick(EKeys::Gamepad_RightX) * 130 * Seconds;
+		Tilt = FMath::Clamp(Tilt + Y * 1.6f + Stick(EKeys::Gamepad_RightY) * 90 * Seconds, -70.f, 70.f);
+		Go = {Held({EKeys::W, EKeys::Up}) - Held({EKeys::S, EKeys::Down}) + Stick(EKeys::Gamepad_LeftY), Held({EKeys::D, EKeys::Right}) - Held({EKeys::A, EKeys::Left}) + Stick(EKeys::Gamepad_LeftX)};
+		Fast = Held({EKeys::LeftShift, EKeys::Gamepad_LeftTriggerAxis}) > 0.3f ? 2.f : 1.f;
+		if (Stick(EKeys::Gamepad_LeftY) != 0 || Stick(EKeys::Gamepad_RightX) != 0) Hud->bPad = true;
+		if (X != 0 || Held({EKeys::W, EKeys::A, EKeys::S, EKeys::D}) > 0) Hud->bPad = false;
+		if (Pressed({EKeys::M})) bCalm = !bCalm;
+	}
+	StepWalk((Go.Size() > 1 ? Go.GetSafeNormal() : Go).GetRotated(Facing) * 165 * Fast, Seconds);
+
+	// What is in front of the player, and close.
+	const FVector2D Ahead = FVector2D(1, 0).GetRotated(Facing);
+	double Best = 1e9;
+	Near = -1; Hud->Prompt.Empty();
+	const auto Reach = [&](const FVector2D& At, double Limit) {
+		const FVector2D To = At - Feet;
+		const double Far = To.Size();
+		if (Far > Limit || Far >= Best || (Far > 60 && FVector2D::DotProduct(To / Far, Ahead) < 0.55)) return false;
+		Best = Far; return true; };
+	for (const FLater& L : Later) if (Reach(L.At, 230)) Hud->Prompt = L.Name + TEXT(": planned, not playable yet");
+	for (const auto& Place : Places) if (Reach(FVector2D(Place.Value.GetLocation()), 260)) { Near = Place.Key; Hud->Prompt = UTF8_TO_TCHAR(forma::kMove[Place.Key].name); }
+	Hud->bCanUse = Near >= 0;
+	if (Near >= 0 && Pressed({EKeys::E, EKeys::Enter, EKeys::Gamepad_FaceButton_Bottom})) { Choose(forma::Move(Near)); GoTo(true); }
+}
+
+/// The automatic check of the room: a picture at every stop, then a walk into a station.
+void ALiftPawn::Tour(float Seconds)
+{
+	const int32 Count = UE_ARRAY_COUNT(Stops);
+	if (Stage != EStage::Walk) { if (StageTime > 1.5f) Shot(TEXT("arrived")); if (StageTime > 2.2f) { UE_LOG(LogForma, Display, TEXT("FORMA_TOUR stations=%d solid=%d later=%d move=%s mean_ms=%.2f worst_ms=%.1f"), Places.Num(), Solid.Num(), Later.Num(), UTF8_TO_TCHAR(Info().id), 1000 * DemoTime / FMath::Max(1.f, DemoFrames), 1000 * DemoWorst); FPlatformMisc::RequestExit(false); } return; }
+	if (TourStop <= Count)
+	{
+		const FStop& V = Stops[TourStop - 1];
+		Feet = {V.X, V.Y}; Facing = V.Z; Tilt = V.W; Glide = 1;
+		if (StageTime > 1.8f) Shot(*FString::Printf(TEXT("stop%d"), TourStop));
+		if (StageTime > 2.1f) { StageTime = 0; if (++TourStop > Count) { Feet = {800, 0}; Facing = -90; } }
+		return;
+	}
+	StepWalk(FVector2D(0, -330), Seconds);
+	if (StageTime < 2.5f) return;
+	Shot(TEXT("bench"));
+	if (StageTime < 2.8f) return;
+	UE_LOG(LogForma, Display, TEXT("FORMA_TOUR stopped at %.0f %.0f near=%d prompt=%s"), Feet.X, Feet.Y, Near, *Hud->Prompt);
+	if (Near >= 0) { Choose(forma::Move(Near)); GoTo(true); } else { UE_LOG(LogForma, Error, TEXT("no station in reach")); FPlatformMisc::RequestExit(false); }
 }
 
 double ALiftPawn::Lightest() const { return Info().moves_body ? 0 : Move == forma::Move::deadlift ? 60 : 20; }
@@ -193,7 +339,6 @@ void ALiftPawn::Prepare(double NewKg, bool bCovered)
 	if (Info().support == forma::Support::floor) Offset.Z = -0.55f * Low.shoulder_x;
 	if (Move == forma::Move::pull_up) Offset = FVector3f(0, 2.22f, -0.26f);
 	if (Move == forma::Move::dip) Offset = FVector3f(0, 1.25f, 0);
-	BenchPad->SetVisibility(bBench); BenchLegs->SetVisibility(bBench); DipBars->SetVisibility(Move == forma::Move::dip);
 	Chain->SetVisibility(Info().support == forma::Support::hands && Kg > 0);
 	for (UStaticMeshComponent* Part : Safety) Part->SetVisibility(bSquat || bBench);
 	for (int32 I = 0; I < 2; ++I) Safety[I]->SetRelativeLocation(FVector(0, I ? 60 : -60, (Low.bar_y + 0.0814 - Bottom - 0.014) * 100));
@@ -210,12 +355,13 @@ void ALiftPawn::Labels()
 	Hud->Load = bTest ? TEXT("Hidden weight") : Info().moves_body ? (Kg > 0 ? Name + TEXT(" + ") + Weight(Kg) : Name) : Name + TEXT(", ") + Weight(Kg);
 	Hud->Person = FString::Printf(TEXT("%.0f cm, %.0f kg, two years of training, %s"), Figure.Height, Figure.Weight, bTest ? TEXT("body not shown") : Bodies[Body].Name);
 	Hud->Options = bTest ? FString::Printf(TEXT("Do up to %d repetitions, then answer.\nEsc: leave the test"), TestRepetitions)
-		: FString::Printf(TEXT("Q, E: movement     Left, Right: weight     1 2 3 4: body\nB: balance help %s     V: brace help %s     M: camera movement %s\nN: fresh start     T: blind test     Esc: quit"), bHelpBalance ? On : Off, bHelpBrace ? On : Off, bCalm ? Off : On);
+		: FString::Printf(TEXT("Q, E: movement     Left, Right: weight     1 2 3 4: body\nB: balance help %s     V: brace help %s     M: camera movement %s\nN: fresh start     T: blind test     F: walk around"), bHelpBalance ? On : Off, bHelpBrace ? On : Off, bCalm ? Off : On);
 	Hud->Footer = TEXT("A model of an average trained adult with known limits. Not training or medical advice.");
 	Hud->Progress = bTest ? FString::Printf(TEXT("Blind test, set %d of %d"), Trial + 1, Test.Num()) : FString();
+	const TArray<FString>& Log = Lines[int32(Move)];
 	FString Board = Name.ToUpper() + TEXT("\n");
-	for (int32 I = FMath::Max(0, Lines.Num() - 5); I < Lines.Num(); ++I) Board += Lines[I] + TEXT("\n");
-	Chalk->SetText(FText::FromString(Lines.Num() ? Board : Name.ToUpper() + TEXT("\n\n") + W.Cue));
+	for (int32 I = FMath::Max(0, Log.Num() - 5); I < Log.Num(); ++I) Board += Log[I] + TEXT("\n");
+	if (Chalk.Contains(int32(Move))) Chalk[int32(Move)]->SetText(FText::FromString(Log.Num() ? Board : Name.ToUpper() + TEXT("\n\n") + W.Cue));
 }
 
 void ALiftPawn::StepBreath(float Seconds, bool bBrace)
@@ -309,12 +455,15 @@ void ALiftPawn::Tick(float Seconds)
 	if (Clock > 3) { DemoFrames += 1; DemoTime += Seconds; DemoWorst = FMath::Max(DemoWorst, Seconds); }
 
 	forma::LiftInput In;
-	if (DemoName.IsEmpty() || Stage == EStage::Question) Read(In, Seconds); else Demo(In);
+	if (TourStop > 0) Tour(Seconds);
+	else if (Stage == EStage::Walk) {}
+	else if (DemoName.IsEmpty() || Stage == EStage::Question) Read(In, Seconds); else Demo(In);
 	// Inside the editor, Escape already stops the game.
-	if (Trial < 0 && (Stage == EStage::Ready || Stage == EStage::Card) && Pressed({EKeys::Escape}) && GetWorld()->WorldType == EWorldType::Game) { FPlatformMisc::RequestExit(false); return; }
+	if (Trial < 0 && (Stage == EStage::Walk || Stage == EStage::Ready || Stage == EStage::Card) && Pressed({EKeys::Escape}) && GetWorld()->WorldType == EWorldType::Game) { FPlatformMisc::RequestExit(false); return; }
 	const bool bRack = Pressed({EKeys::R, EKeys::Gamepad_FaceButton_Right}) || bRackAsked;
 
-	if (Stage == EStage::Ready || Stage == EStage::Lifting)
+	if (Stage == EStage::Walk) Walk(Seconds);
+	else if (Stage == EStage::Ready || Stage == EStage::Lifting)
 	{
 		if (Stage == EStage::Ready && Trial < 0)
 		{
@@ -329,12 +478,13 @@ void ALiftPawn::Tick(float Seconds)
 			if (Pressed({EKeys::Four})) NewBody = 3;
 			if (Pressed({EKeys::Gamepad_DPad_Up})) NewBody = (Body + 1) % 4;
 			const int32 Turn = (Pressed({EKeys::E, EKeys::Gamepad_RightShoulder}) ? 1 : 0) - (Pressed({EKeys::Q, EKeys::Gamepad_DPad_Down}) ? 1 : 0);
-			if (Turn != 0) { Lines.Reset(); Choose(forma::Move((int32(Move) + Turn + forma::kMoveCount) % forma::kMoveCount)); Prepare(Kg, false); return; }
+			if (Turn != 0) { Choose(forma::Move((int32(Move) + Turn + forma::kMoveCount) % forma::kMoveCount)); GoTo(false); return; }
+			if (Pressed({EKeys::F, EKeys::Gamepad_Special_Left})) { Leave(); return; }
 			const bool bBalance = Pressed({EKeys::B, EKeys::Gamepad_FaceButton_Top}), bBraceHelp = Pressed({EKeys::V, EKeys::Gamepad_FaceButton_Left}), bFresh = Pressed({EKeys::N});
 			if (Pressed({EKeys::M})) { bCalm = !bCalm; Labels(); }
 			if (bBalance) bHelpBalance = !bHelpBalance;
 			if (bBraceHelp) bHelpBrace = !bHelpBrace;
-			if (bFresh) { Session = forma::begin_session(Session.character); Lines.Reset(); }
+			if (bFresh) { Session = forma::begin_session(Session.character); for (TArray<FString>& L : Lines) L.Reset(); }
 			if (Want != Kg) Synth->Metal(Info().moves_body ? 0.4f : 0.8f, 1);
 			if (Want != Kg || NewBody != Body || bBalance || bBraceHelp || bFresh) { Body = NewBody; Prepare(Want, false); }
 			if (Pressed({EKeys::T, EKeys::Gamepad_Special_Right})) { StartTest(); return; }
@@ -375,6 +525,7 @@ void ALiftPawn::Tick(float Seconds)
 	}
 	else if (Stage == EStage::Card && StageTime > 0.6f)
 	{
+		if (Trial < 0 && Pressed({EKeys::F, EKeys::Gamepad_Special_Left})) { Leave(); return; }
 		if (bTestDone && Pressed({EKeys::O})) FPlatformProcess::ExploreFolder(*FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("BlindTest")));
 		if (Pressed({EKeys::Enter, EKeys::SpaceBar, EKeys::Gamepad_FaceButton_Bottom})) { bTestDone = false; Hud->bCard = false; Hud->bHints = true; Prepare(Kg, false); }
 	}
@@ -383,9 +534,16 @@ void ALiftPawn::Tick(float Seconds)
 		if (Pressed({EKeys::One, EKeys::Gamepad_FaceButton_Left})) Answer(0);
 		else if (Pressed({EKeys::Two, EKeys::Gamepad_FaceButton_Right})) Answer(1);
 	}
-	if (Fan) Fan->AddActorLocalRotation(FRotator(0, 0, (bCalm ? 20 : 75) * Seconds));
+	for (AActor* Fan : Fans) Fan->AddActorLocalRotation(FRotator(0, 0, (bCalm ? 20 : 75) * Seconds));
 	StepBreath(Seconds, In.brace && (Stage == EStage::Ready || Stage == EStage::Lifting));
-	Show(Seconds);
+	if (Stage != EStage::Walk) Show(Seconds);
+	// Going to a station or leaving it is one short camera move.
+	Glide = FMath::Min(1.f, Glide + Seconds / 0.9f);
+	const float Way = FMath::SmoothStep(0.f, 1.f, Glide), Wide = Stage == EStage::Walk ? Way : 1 - Way;
+	FTransform See;
+	See.Blend(GlideFrom, Stage == EStage::Walk ? WalkView() : LiftView(), bCalm ? 1.f : Way);
+	Camera->SetWorldLocationAndRotation(See.GetLocation(), See.GetRotation());
+	Camera->SetFieldOfView(43 + 29 * (bCalm ? float(Stage == EStage::Walk) : Wide));
 }
 
 void ALiftPawn::Show(float Seconds)
@@ -419,13 +577,7 @@ void ALiftPawn::Show(float Seconds)
 	}
 	else Bar.Place(Figure.Bar(), Look.Twist, 0.012f * Tremor * FMath::PerlinNoise1D(Clock * 2.3f + 40));
 
-	// Hip height, almost still. It only breathes, and closes in slightly when the bar gets stuck.
 	Orbit += (OrbitGoal - Orbit) * (1 - FMath::Exp(-Seconds * 8));
-	const FView From = ViewOf(Move);
-	const float Quiet = bCalm ? 0.f : 1.f, Yaw = FMath::DegreesToRadians(From.Yaw + Orbit), Far = From.Far - 26 * Tremor * Quiet;
-	const FVector Target = From.Target + FVector(0, 0, 0.5f * Breath * Quiet), Eye = Target + FVector(FMath::Cos(Yaw) * Far, FMath::Sin(Yaw) * Far, 6 + 0.35f * Tremor * Quiet * FMath::PerlinNoise1D(Clock * 11));
-	Camera->SetWorldLocationAndRotation(Eye, (Target - Eye).Rotation());
-	Camera->SetFieldOfView(43);
 	FPostProcessSettings& Post = Camera->PostProcessSettings;
 	Post.bOverride_VignetteIntensity = true; Post.VignetteIntensity = 0.35f + 0.45f * Tremor;
 
@@ -460,9 +612,9 @@ void ALiftPawn::Finish()
 	}
 	if (Now.shallow > 0) Why += Now.shallow == 1 ? TEXT(" One more was too shallow to count.") : FString::Printf(TEXT(" %d more were too shallow to count."), Now.shallow);
 	Hud->Detail = Why;
-	if (Trial < 0) Lines.Add(FString::Printf(TEXT("%s x %d"), Info().moves_body ? (Kg > 0 ? *(TEXT("+") + Weight(Kg)) : TEXT("body")) : *Weight(Kg), N));
+	if (Trial < 0) Lines[int32(Move)].Add(FString::Printf(TEXT("%s x %d"), Info().moves_body ? (Kg > 0 ? *(TEXT("+") + Weight(Kg)) : TEXT("body")) : *Weight(Kg), N));
 	Stage = EStage::Card; StageTime = 0; Hud->bCard = true; Hud->bHints = false;
-	Hud->Question = Hud->bPad ? TEXT("A: next set, after three minutes of rest") : TEXT("Enter: next set, after three minutes of rest");
+	Hud->Question = Hud->bPad ? TEXT("A: next set, after three minutes of rest\nView: walk around") : TEXT("Enter: next set, after three minutes of rest\nF: walk around");
 	if (auto* Player = Cast<APlayerController>(GetController()); Player && Player->PlayerCameraManager && !bCalm && Now.phase == forma::LiftPhase::failed) Player->PlayerCameraManager->StartCameraFade(1, 0, 0.7f, FLinearColor::Black);
 	Labels();
 	if (Trial >= 0)
@@ -481,6 +633,7 @@ void ALiftPawn::StartTest()
 {
 	Test.Reset(); Answers.Reset();
 	Choose(forma::Move::squat);
+	GoTo(false);
 	FRandomStream Random(FPlatformTime::Cycles());
 	TArray<FTrial> Loads;
 	for (bool bHeavy : {false, false, true, true}) { FTrial T; T.Fraction = bHeavy ? 0.88 : 0.5; T.bHeavy = bHeavy; Loads.Add(T); }

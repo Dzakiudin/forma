@@ -150,6 +150,9 @@ OAK = paint("Frame", "#5f4630", .6, 0, .3, .1, (.5, .06, .5))
 SLATE = paint("Slate", "#1f2b28", .92, 0, .22, .04, (.05, .05, .05))
 CEILING = paint("Ceiling", "#5a5e5f", .9, 0, .1, 0, (.05, .05, .05))
 PAD = paint("Pad", "#1c2023", .5, 0, .06, .06, (1, 1, 1))
+TURF = paint("Turf", "#4c6a43", .97, 0, .5, 0, (2.5, 2.5, 2.5))
+CANVAS = paint("Canvas", "#7d3a2c", .7, 0, .12, .08, (.4, .4, .4))
+LINE = paint("Line", "#c9c7ba", .9, 0, .12)
 ORANGE = paint("Strap", "#c8501c", .6)
 CHALK = paint("Chalk", "#dcdcd4", .95, 0, .1)
 PLATE = {25: paint("Plate25", "#a83227", .5, 0, .05, .06), 20: paint("Plate20", "#24568c", .5, 0, .05, .06), 15: paint("Plate15", "#cf9a2a", .5, 0, .05, .06), 10: paint("Plate10", "#2b6f45", .5, 0, .05, .06),
@@ -285,7 +288,7 @@ for i in range(5):
 rod(m, 7.5, 9, at(pitch=90), 32)
 fan = asset(m, "SM_Fan", IRON)
 
-SIDE, FAR, TOP = 520.0, 640.0, 420.0
+SIDE, FAR, TOP = 700.0, 1700.0, 460.0
 Y1, Z1 = Y0 - COLS * B, Z0 + ROWS * B
 m = unreal.DynamicMesh()
 def wall(sx, sy, sz, x, y, z):
@@ -294,26 +297,46 @@ def wall(sx, sy, sz, x, y, z):
 
 
 
-wall(14, SIDE - Y0, TOP, WX - 7, (SIDE + Y0) / 2, TOP / 2)
-wall(14, SIDE + Y1, TOP, WX - 7, (Y1 - SIDE) / 2, TOP / 2)
-wall(14, Y0 - Y1, Z0, WX - 7, (Y0 + Y1) / 2, Z0 / 2); wall(14, Y0 - Y1, TOP - Z1, WX - 7, (Y0 + Y1) / 2, (TOP + Z1) / 2)
+SECOND = 614.0      # the block window is used twice, this far apart
+edges = [-SIDE, Y1, Y0, Y1 + SECOND, Y0 + SECOND, SIDE]
+for a, b in zip(edges[::2], edges[1::2]):
+    wall(14, b - a, TOP, WX - 7, (a + b) / 2, TOP / 2)
+for y in ((Y0 + Y1) / 2, (Y0 + Y1) / 2 + SECOND):
+    wall(14, Y0 - Y1, Z0, WX - 7, y, Z0 / 2); wall(14, Y0 - Y1, TOP - Z1, WX - 7, y, (TOP + Z1) / 2)
 wall(FAR - WX, 14, TOP, (FAR + WX) / 2, -SIDE - 7, TOP / 2); wall(FAR - WX, 14, TOP, (FAR + WX) / 2, SIDE + 7, TOP / 2)
 wall(14, 2 * SIDE, TOP, FAR + 7, 0, TOP / 2)
 walls = asset(m, "SM_Walls", WALL)
+# A band of wall paint at hip height, as in many neighbourhood halls.
 m = unreal.DynamicMesh()
-box(m, (FAR - WX + 60, 2 * SIDE + 60, 12), at((FAR + WX) / 2, 0, TOP + 6), 0)
+for y in (-1, 1):
+    box(m, (FAR - WX, 1, 118), at((FAR + WX) / 2, y * (SIDE - .4), 57), 0)
+box(m, (1, 2 * SIDE, 118), at(FAR - .4, 0, 57), 0); box(m, (1, 2 * SIDE, Z0), at(WX + .4, 0, Z0 / 2 - 1), 0)
+asset(m, "SM_WallBand", paint("Band", "#4f7a72", .7, 0, .1, .08, (.06, .06, .06)))
+m = unreal.DynamicMesh()
+LIGHTS, HALF = (330.0, 780.0, 1230.0), 430.0      # roof lights: start in x, 90 cm wide
+edge = WX - 30
+for x in LIGHTS + (FAR + 30,):
+    box(m, (x - edge, 2 * SIDE + 60, 12), at((x + edge) / 2, 0, TOP + 6), 0)
+    edge = x + 90
+for x in LIGHTS:
+    for y in (-1, 1):
+        box(m, (90, SIDE + 30 - HALF, 12), at(x + 45, y * (SIDE + 30 + HALF) / 2, TOP + 6), 0)
 ceiling = asset(m, "SM_Ceiling", CEILING)
 m = unreal.DynamicMesh()
-for x in range(-180, 640, 160):
+for x in range(-180, int(FAR), 160):
+    if any(x - 8 < a + 90 and x + 8 > a for a in LIGHTS):
+        continue
     box(m, (5, 2 * SIDE, 1), at(x, 0, TOP - 22), 0); box(m, (1, 2 * SIDE, 20), at(x, 0, TOP - 11), 0); box(m, (10, 2 * SIDE, 1), at(x, 0, TOP - 1), 0)
+for x in LIGHTS:
+    for e in (0, 90):
+        box(m, (4, 2 * HALF, 16), at(x + e, 0, TOP + 2), 0)
+    for i in range(11):
+        box(m, (90, 3, 5), at(x + 45, -HALF + i * HALF / 5, TOP + 6), 0)
 beams = asset(m, "SM_Beams", RACK)
 m = unreal.DynamicMesh()
-for i in range(10):
-    for j in range(11):
-        x, y = WX + 47 + i * 94, -SIDE + 47 + j * 94.5
-        if -170 < x < 130 and abs(y) < 150:
-            continue
-        box(m, (93.6, 93.6, 2), at(x, y, -2.6), .25)
+for i in range(22):
+    for j in range(15):
+        box(m, (93.6, 93.6, 2), at(WX + 47 + i * 94, -SIDE + 41 + j * 94.5, -2.6), .25)
 box(m, (FAR - WX, 2 * SIDE, 2), at((FAR + WX) / 2, 0, -5.4), 0)
 floor = asset(m, "SM_Floor", RUBBER)
 m = unreal.DynamicMesh()
@@ -382,4 +405,163 @@ for i in range(30):
     rod(m, 5.2, 260, at(0, 0, 105 + i * 9.4, 90), 14)
 door = asset(m, "SM_Door", STEEL)
 m = unreal.DynamicMesh(); box(m, (70, 200, .8), at(0, 0, .4), .2); mat_ = asset(m, "SM_Mat", ORANGE)
+
+
+# ---------- more equipment. Local x points to where its user looks; the floor is at -1.6 cm, platforms and pads end at 0. ----------
+def pipe(m, r, a, b, steps=16):
+    """A round tube between two points."""
+    a, b = unreal.Vector(*a), unreal.Vector(*b)
+    turn = unreal.MathLibrary.make_rot_from_z(b - a)
+    return PRIM.append_cylinder(m, options(), unreal.Transform(location=(a + b) * .5, rotation=turn, scale=[1, 1, 1]), r, (b - a).length(), steps, 0, True, MIDDLE)
+
+
+def hoop(m, r, tube, place):
+    PRIM.append_torus(m, options(), place, unreal.GeometryScriptRevolveOptions(), r, tube, 12, 40, MIDDLE)
+
+
+def ball(m, r, place):
+    PRIM.append_sphere_lat_long(m, options(), place, r, 20, 28, MIDDLE)
+
+
+new = unreal.DynamicMesh
+m = new()
+for y in (-1, 1):
+    for x in (-1, 1):
+        pipe(m, 2, (x * 26 - 5, y * 60, -1), (-5, y * 60, 90))
+asset(m, "SM_BoardLegs", OAK)
+m = new(); box(m, (250, 130, 3), at(0, 0, -1.5), .4); asset(m, "SM_Pad", PAD)
+m = new()
+rod(m, 1.4, 130, at(roll=90), 24)
+for y in (-1, 1):
+    rod(m, 4, 2.6, at(0, y * 66, 0, 0, 0, 90), 28); rod(m, 2.5, 40.5, at(0, y * 87.5, 0, 0, 0, 90), 28)
+asset(m, "SM_Bar", STEEL)
+# Bench press uprights and press stands take the same safety arms as the squat rack.
+for name, tall, hook in (("SM_BenchRack", 122, 96), ("SM_Stands", 172, 128)):
+    m = new()
+    for y in (-60, 60):
+        box(m, (7, 7, tall), at(0, y, tall / 2)); box(m, (110, 7, 6), at(18, y, 3)); box(m, (13, 5, 5), at(9, y, hook)); box(m, (1.8, 5, 11), at(15, y, hook + 4))
+    box(m, (5, 127, 6), at(-2, 0, 22))
+    asset(m, name, RACK)
+# Pull-up rig with three bays. The middle bar is where the model hangs: 222 cm high.
+m, r = new(), new()
+for y in (-189, -63, 63, 189):
+    for x in (-26, -166):
+        box(m, (7, 7, 252), at(x, y, 124.4)); box(m, (16, 16, 1.4), at(x, y, -.9))
+    box(m, (147, 7, 7), at(-96, y, 248))
+for x in (-26, -166):
+    box(m, (7, 385, 7), at(x, 0, 248))
+asset(m, "SM_Rig", RACK)
+rod(r, 1.6, 126, at(-26, 0, 222, 0, 0, 90), 24); rod(r, 1.6, 126, at(-26, 126, 238, 0, 0, 90), 24); rod(r, 1.6, 126, at(-166, 0, 200, 0, 0, 90), 24)
+for i in range(4):
+    rod(r, 1.5, 126, at(-54 - i * 28, 126, 238, 0, 0, 90), 20)
+asset(r, "SM_RigBars", STEEL)
+m, r = new(), new()
+for y in (-151, -101):
+    box(m, (.4, 3.4, 118), at(-96, y, 186)); hoop(r, 9.6, 1.4, at(-96, y, 117, 90))
+box(m, (6, 6, 6), at(-96, -151, 246)); box(m, (6, 6, 6), at(-96, -101, 246)); box(r, (7, 126, 7), at(-96, -126, 252))
+asset(m, "SM_RingStraps", ORANGE); asset(r, "SM_Rings", OAK)
+
+# Conditioning
+m, r = new(), new()
+box(m, (190, 5, 9), at(-32, 0, 38), 1); box(m, (8, 46, 5), at(-124, 0, 2), 1); pipe(m, 2.6, (-122, 0, 3), (-122, 0, 36)); box(m, (8, 62, 5), at(96, 0, 2), 1)
+for y in (-1, 1):
+    pipe(m, 2.4, (96, y * 22, 3), (74, y * 9, 44)); box(m, (30, 13, 2.5), at(38, y * 15, 34, 48), .8)
+rod(m, 27, 15, at(80, 0, 58, 0, 0, 90), 48); pipe(m, 1.8, (66, 0, 70), (34, 0, 104)); box(m, (3, 20, 15), at(33, 0, 106, -20), 1)
+box(m, (34, 30, 4.5), at(-58, 0, 48), 2); box(m, (18, 12, 6), at(-58, 0, 42.5), 1)
+asset(m, "SM_Rower", PAD)
+rod(r, 1.5, 48, at(52, 0, 56, 0, 0, 90), 20); box(r, (188, 2, 1), at(-32, 0, 43), .2); hoop(r, 27.4, 1.0, at(80, 7.6, 58, 0, 0, 90)); hoop(r, 27.4, 1.0, at(80, -7.6, 58, 0, 0, 90)); hoop(r, 17, .6, at(80, 7.8, 58, 0, 0, 90))
+asset(r, "SM_RowerSteel", STEEL)
+m, r = new(), new()
+box(m, (118, 60, 4), at(-20, 0, .4), 1); box(m, (9, 12, 200), at(36, 0, 101), 1); rod(m, 25, 17, at(38, 0, 192, 90), 48); box(m, (3, 20, 15), at(29, 0, 142), 1)
+for y in (-1, 1):
+    rod(m, 1.7, 13, at(14, y * 17, 168, 12), 16); pipe(m, .4, (14, y * 17, 174), (30, y * 12, 200), 8)
+asset(m, "SM_SkiMachine", PAD)
+for ring in (25.4, 17, 9):
+    hoop(r, ring, .7, at(29, 0, 192, 90))
+asset(r, "SM_SkiSteel", STEEL)
+m, r = new(), new()
+for x in (-46, 52):
+    box(m, (8, 56, 6), at(x, 0, 2), 1)
+box(m, (100, 7, 8), at(3, 0, 12), 1); pipe(m, 3, (-20, 0, 14), (-28, 0, 78)); box(m, (27, 22, 6), at(-29, 0, 82), 2.6); pipe(m, 3, (40, 0, 14), (30, 0, 92)); rod(m, 30, 11, at(38, 0, 42, 0, 0, 90), 48); rod(m, 10, 9, at(2, 0, 30, 0, 0, 90), 32)
+box(m, (3, 20, 14), at(30, 0, 104, -15), 1)
+asset(m, "SM_AirBike", PAD)
+for y in (-1, 1):
+    pipe(r, 1.7, (6, y * 14, 26), (26, y * 21, 88)); pipe(r, 1.7, (26, y * 21, 88), (14, y * 22, 116)); pipe(r, 1.2, (2, y * 6, 30), (2 + y * 15, y * 9, 30)); box(r, (10, 10, 2.4), at(2 + y * 15, y * 13, 30), .6)
+    for ring in (30.4, 22, 13):
+        hoop(r, ring, .7, at(38, y * 6, 42, 0, 0, 90))
+asset(r, "SM_AirBikeSteel", STEEL)
+m, r = new(), new()
+box(m, (176, 76, 13), at(-10, 0, 7), 2); box(m, (40, 72, 20), at(70, 0, 12), 3)
+for y in (-1, 1):
+    pipe(m, 3, (62, y * 35, 12), (50, y * 35, 128)); pipe(m, 2.2, (52, y * 35, 104), (2, y * 35, 96))
+box(m, (10, 78, 26), at(50, 0, 132, -22), 2)
+asset(m, "SM_Treadmill", RACK)
+box(r, (140, 50, 1.2), at(-22, 0, 14), .2); asset(r, "SM_TreadmillBelt", PAD)
+m = new(); box(m, (760, 140, 1.6), at(0, 0, -.8), .2); asset(m, "SM_Turf", TURF)
+m = new()
+for y in (-67, 67):
+    box(m, (760, 4, .3), at(0, y, .05), 0)
+for i in range(6):
+    box(m, (4, 130, .3), at(-370 + i * 148, 0, .05), 0)
+asset(m, "SM_TurfLines", LINE)
+m, r = new(), new()
+for y in (-1, 1):
+    box(m, (104, 8, 6), at(0, y * 27, 3), 2); pipe(m, 2.2, (-36, y * 27, 5), (-36, y * 27, 98)); pipe(m, 1.6, (-36, y * 27, 60), (-6, y * 20, 9))
+for x in (-36, 0, 34):
+    box(m, (8, 54, 5), at(x, 0, 8), 1)
+rod(m, 2.4, 34, at(8, 0, 24), 20)
+asset(m, "SM_Sled", RACK)
+m = new()
+for i, (x, y, z) in enumerate(((0, 0, 11), (0, 26, 11), (3, 13, 31))):
+    turned(m, [(0.05, -33), (7, -32), (10.5, -27), (11.5, 0), (10.5, 27), (7, 32), (0.05, 33)], at(x, y, z, 90), 28); box(m, (30, 3, 2), at(x, y, z + 11.6), .6)
+asset(m, "SM_Sandbags", CANVAS, 50)
+m = new()
+for x, y, z in ((0, 0, 17), (0, 36, 17), (0, 72, 17), (0, 18, 47), (0, 54, 47)):
+    ball(m, 16.8, at(x, y, z))
+asset(m, "SM_WallBalls", PAD, 80)
+m = new(); box(m, (61, 51, 76), at(0, 0, 36.4), .6); asset(m, "SM_BoxJump", WOOD)
+
+# Boxing, arm wrestling, floor work, cables, places to sit
+m, r = new(), new()
+turned(m, [(0.05, 58), (14, 59), (17, 63), (17.6, 90), (17.4, 150), (17, 168), (15, 172), (0.05, 173)], at(), 56); asset(m, "SM_HeavyBag", CANVAS, 50)
+for a in range(4):
+    c, d = math.cos(math.pi / 2 * a + .78), math.sin(math.pi / 2 * a + .78)
+    pipe(r, .5, (15 * c, 15 * d, 171), (0, 0, 212), 8)
+pipe(r, .7, (0, 0, 212), (0, 0, 460), 10)
+for z in (74, 160):
+    rod(r, 17.9, 3, at(0, 0, z), 56)
+asset(r, "SM_BagChain", STEEL)
+m, r = new(), new()
+box(m, (66, 92, 5), at(0, 0, 98), 1.6)
+for y in (-1, 1):
+    box(m, (18, 18, 5), at(y * 17, y * 17, 103), 1.6); box(m, (13, 30, 9), at(y * 24, -y * 25, 105), 2)
+asset(m, "SM_ArmTableTop", CANVAS)
+for x in (-24, 24):
+    for y in (-36, 36):
+        box(r, (6, 6, 97), at(x, y, 47))
+    box(r, (6, 72, 5), at(x, 0, 20))
+box(r, (48, 5, 5), at(0, -36, 20)); box(r, (48, 5, 5), at(0, 36, 20))
+for y in (-1, 1):
+    rod(r, 1.6, 18, at(-y * 20, y * 40, 109), 20)
+asset(r, "SM_ArmTableFrame", RACK)
+m = new(); box(m, (183, 61, .8), at(0, 0, -1.2), .2); YOGA = paint("Yoga", "#4f6a78", .9, 0, .1); asset(m, "SM_YogaMat", YOGA)
+m = new(); box(m, (200, 90, 1.7), at(0, 0, -.85), .3); asset(m, "SM_FloorMat", paint("FloorMat", "#3c4c59", .85, 0, .12, .05))
+m = new()
+for y, z in ((0, 6), (13, 6), (26, 6), (6.5, 17), (19.5, 17)):
+    rod(m, 6, 61, at(0, y, z, 90), 24)
+asset(m, "SM_RolledMats", YOGA)
+m, r = new(), new()
+for y in (-1, 1):
+    box(m, (60, 8, 6), at(0, y * 76, 2)); box(m, (8, 40, 6), at(-18, y * 62, 2)); box(m, (8, 8, 216), at(-18, y * 80, 108)); box(m, (8, 8, 216), at(-18, y * 44, 108)); box(m, (8, 44, 8), at(-18, y * 62, 216))
+    for i in range(14):
+        box(r, (12, 26, 4.2), at(-18, y * 62, 8 + i * 4.8), .5)
+    pipe(r, .35, (-18, y * 62, 74), (-18, y * 62, 212), 8); pipe(r, 1.3, (0, y * 80, 10), (0, y * 80, 214), 16); box(m, (14, 9, 14), at(2, y * 80, 150), 1); pipe(r, .35, (8, y * 80, 146), (8, y * 80, 118), 8); rod(r, 1.6, 13, at(8, y * 80, 114, 0, 0, 90), 16)
+box(m, (8, 168, 8), at(-18, 0, 220)); pipe(m, 1.7, (-4, -30, 212), (-4, 30, 212))
+asset(m, "SM_Cables", RACK); asset(r, "SM_CablesSteel", IRON)
+m = new()
+box(m, (42, 42, 2.4), at(0, 0, 43), 1); box(m, (2.4, 40, 34), at(-21, 0, 66, 8), 1)
+for x in (-18, 18):
+    for y in (-18, 18):
+        pipe(m, 1.7, (x * 1.1, y * 1.1, -1.4), (x, y, 42))
+asset(m, "SM_Chair", paint("Chair", "#3f6f8f", .45))
 unreal.log("FORMA_GYM_DONE")

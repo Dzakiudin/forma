@@ -1,14 +1,22 @@
 # FORMA: eight movements
 
+![The gym: a hall with concrete block windows, a pull-up rig, platforms, cardio machines and punching bags](../docs/images/gym.jpg)
+
 ![Six of the movements: deadlift, bench press, overhead press, pull-up, push-up and dip](../docs/images/movements.jpg)
 
 ![The squat: a lifter under a loaded barbell in a rack, with sunlight falling through a wall of concrete blocks](../docs/images/squat.jpg)
 
-The first playable 3D piece of FORMA. One gym, one person, and eight movements: squat, deadlift, bench press, overhead press, barbell row, pull-up, push-up and dip. It exists to answer one question: **does lifting feel heavy?**
+The first playable 3D piece of FORMA. One gym hall of 20 by 14 metres that you can walk through, one person, and eight movements, each at its own station: squat, deadlift, bench press, overhead press, barbell row, pull-up, push-up and dip. It exists to answer one question: **does lifting feel heavy?**
 
 The person is not drawn from a table of game stats. They trained for two simulated years in the [FORMA core](../docs/03-SCIENCE-MODEL.md), and that gives them their strength, weight and muscle size. Every repetition then runs through joint loads, balance and fatigue, 120 times a second. There is no stamina bar. Watch the bar speed, the breathing and the trembling.
 
-## Controls
+## Walking around
+
+The game starts at the door. Walk with W, A, S, D (left stick), look with the mouse (right stick), and hold Shift (left trigger) to go faster. Close to a station its name appears: press E (A) to train there. Press F (View) to walk again.
+
+Other equipment stands there for [later branches](../docs/07-MOVEMENTS.md): treadmill, air bike, rowing and ski machines, sled, sandbags, wall balls, jump box, heavy bags, arm-wrestling table, cable machine, dumbbells and yoga mats. **None of it works yet**, and the game says so when you come close.
+
+## Controls at a station
 
 | | Keyboard | Gamepad |
 |---|---|---|
@@ -44,7 +52,7 @@ You need Windows, Unreal Engine 5.9, Visual Studio 2022 with the C++ game worklo
 
 All assets are made by scripts, and nothing is downloaded:
 
-- `tools/build_gym.py` builds the materials and meshes inside Unreal. `tools/build_level.py` places them in the level.
+- `tools/build_gym.py` builds the materials and meshes inside Unreal. `tools/build_level.py` places them in the level, including the stations; the game reads the places from there.
 - `tools/print_lifter.cpp` and `tools/export_figure.mjs` write `Content/Data/figure.bin`, the same procedural body as in FORMA Lab.
 
 The project also enables Unreal's own MCP plugin in the editor, so an AI assistant on the same computer can inspect the scene and take pictures. It is off until you start it with the console command `ModelContextProtocol.StartServer`.
@@ -58,7 +66,7 @@ The automation test `Forma.Core` checks that the game computes exactly the same 
 - **Hands:** the fingers close around the bar by geometry, not by a grip force. Weak grip never ends a set yet.
 - **Push-up and dip** borrow their strength from the bench press. See [the model and its mismatches](../docs/03-SCIENCE-MODEL.md#seven-more-movements).
 - **Known limits:** the view is flat, so knees caving in and twisting are not simulated. Each joint has one constant strength. The slow part of a hard repetition is shorter than in the [study we compared with](../docs/03-SCIENCE-MODEL.md#10-repetitions-and-failure).
-- The body has no face, separate fingers or cloth yet, and it does not walk to the rack. At the very bottom of a failed lift the knees look too pointed.
-- Speed so far: about 14 ms per frame at 1600 × 900 on one mid-range graphics card, with single slower frames. Sound and gamepad have not been checked by a person.
+- The body has no face, separate fingers or cloth yet, and you never see it walk: walking is a first-person view. At the very bottom of a failed lift the knees look too pointed.
+- Speed so far: about 14 ms per frame while walking and 18 ms while lifting at 1600 × 900 on one mid-range graphics card, with single slower frames. Sound, gamepad and walking with a real keyboard have not been checked by a person.
 
 This is a model of an average trained adult. It is not training or medical advice.
