@@ -1,0 +1,20 @@
+{
+  "mechanism": [
+    {"id": "energy_fat", "label": "Evidence", "source": ["END-01", "END-15"], "reason": "", "explanation": "The gap between energy in and energy out changes body fat."},
+    {"id": "energy_lean", "label": "Estimate", "source": ["END-01", "END-03", "NUT-02"], "reason": "", "explanation": "Part of the energy gap changes fat-free tissue. Lifting and enough protein protect it in a deficit."},
+    {"id": "hypertrophy", "label": "Estimate", "source": ["HYP-01", "HYP-02", "HYP-09"], "reason": "", "explanation": "Muscle moves toward the size its training volume supports."},
+    {"id": "muscle_loss", "label": "Estimate", "source": ["DET-01", "DET-02"], "reason": "", "explanation": "Training volume dropped, so muscle size slowly follows."},
+    {"id": "skill", "label": "Estimate", "source": ["STR-01", "STR-03", "STR-04"], "reason": "", "explanation": "The nervous system gets better at the lifts you train."},
+    {"id": "skill_down", "label": "Assumption", "source": ["DET-01"], "reason": "The size per week is not available.", "explanation": "Lifts you do not train slowly lose sharpness."},
+    {"id": "glycogen_water", "label": "Evidence", "source": ["END-01", "END-11", "END-12"], "reason": "", "explanation": "Stored carbohydrate carries water, so the scale moves without any fat change."},
+    {"id": "gut_content", "label": "Assumption", "source": [], "reason": "The size depends on the food; a source has not been looked up yet.", "explanation": "Food still being digested is weighed too."},
+    {"id": "fluid", "label": "Assumption", "source": ["END-14"], "reason": "The size of the daily swings is our choice.", "explanation": "Water and salt move the scale every day."},
+    {"id": "scale_error", "label": "Assumption", "source": [], "reason": "The error of a home scale has no source yet.", "explanation": "The scale itself is not perfect."},
+    {"id": "vo2max_up", "label": "Estimate", "source": ["CAR-01", "CAR-02"], "reason": "", "explanation": "Cardio raises your capacity to use oxygen."},
+    {"id": "vo2max_down", "label": "Estimate", "source": ["CAR-03"], "reason": "", "explanation": "Fitness falls when cardio drops."},
+    {"id": "fatigue", "label": "Estimate", "source": ["FAT-03"], "reason": "", "explanation": "Muscles are still recovering from earlier training."},
+    {"id": "sleep_loss", "label": "Evidence", "source": ["SLP-01", "SLP-02"], "reason": "", "explanation": "Short sleep lowers strength and muscle building."},
+    {"id": "injury", "label": "Estimate", "source": ["INJ-01", "INJ-02"], "reason": "", "explanation": "Injury can happen by chance. Fatigue and training spikes only shift the odds a little."},
+    {"id": "muscle_soreness", "label": "Evidence", "source": ["FAT-04", "HYP-14"], "reason": "", "explanation": "Soreness is not a measure of a good workout."}
+  ]
+}

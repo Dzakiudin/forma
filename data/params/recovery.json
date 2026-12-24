@@ -1,0 +1,17 @@
+{
+  "parameter": [
+    {"id": "local_fatigue_per_set", "value": 0.02, "unit": "1", "min": 0.005, "max": 0.06, "label": "Assumption", "source": ["FAT-03"], "reason": "Loss of force per set not taken to failure."},
+    {"id": "local_fatigue_failure_multiplier", "value": 3, "unit": "1", "min": 1.5, "max": 5, "label": "Estimate", "source": ["FAT-03"], "reason": "With a half-life of 1 day, a multiplier of 2-4 delays recovery by 24-48 hours."},
+    {"id": "local_fatigue_half_life_days", "value": 1.0, "unit": "days", "min": 0.5, "max": 2, "label": "Estimate", "source": ["FAT-03"], "reason": "Recovers within 1-3 days."},
+    {"id": "local_fatigue_max", "value": 0.5, "unit": "1", "min": 0.2, "max": 0.8, "label": "Assumption", "source": [], "reason": "Fatigue does not remove all strength."},
+    {"id": "systemic_fatigue_per_set", "value": 0.004, "unit": "1", "min": 0, "max": 0.02, "label": "Assumption", "source": ["FAT-02"], "reason": "There is no stable model of systemic fatigue yet."},
+    {"id": "systemic_fatigue_per_lost_sleep_hour", "value": 0.03, "unit": "1/h", "min": 0, "max": 0.1, "label": "Assumption", "source": ["FAT-02"], "reason": "There is no stable model of systemic fatigue yet."},
+    {"id": "systemic_fatigue_tau_days", "value": 3, "unit": "days", "min": 1, "max": 10, "label": "Assumption", "source": ["FAT-02"], "reason": "There is no stable model of systemic fatigue yet."},
+    {"id": "systemic_fatigue_effect", "value": 0.1, "unit": "1", "min": 0, "max": 0.3, "label": "Assumption", "source": ["FAT-02"], "reason": "Drop in 1RM at full systemic fatigue."},
+    {"id": "doms_per_unfamiliar_set", "value": 0.12, "unit": "1", "min": 0, "max": 0.4, "label": "Assumption", "source": ["FAT-04"], "reason": "Discomfort scale 0-1."},
+    {"id": "doms_onset_tau_days", "value": 1.0, "unit": "days", "min": 0.5, "max": 2, "label": "Assumption", "source": ["FAT-04"], "reason": "Soreness peaks 1-2 days after training."},
+    {"id": "doms_fade_tau_days", "value": 1.5, "unit": "days", "min": 0.5, "max": 4, "label": "Assumption", "source": ["FAT-04"], "reason": "Soreness fades within a few days."},
+    {"id": "doms_familiarity_tau_days", "value": 21, "unit": "days", "min": 7, "max": 60, "label": "Assumption", "source": ["FAT-04"], "reason": "Regularly trained lifts cause less and less soreness."},
+    {"id": "doms_familiarity_per_session", "value": 0.25, "unit": "1", "min": 0.05, "max": 0.6, "label": "Assumption", "source": ["FAT-04"], "reason": "Familiarity gained per session."}
+  ]
+}

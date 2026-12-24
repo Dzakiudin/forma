@@ -1,0 +1,17 @@
+{
+  "parameter": [
+    {"id": "forbes_kg", "value": 10.4, "unit": "kg", "min": 8, "max": 13, "label": "Evidence", "source": ["END-15", "END-03"], "reason": ""},
+    {"id": "phi_deficit_training", "value": 0.55, "unit": "1", "min": 0.2, "max": 1, "label": "Estimate", "source": ["NUT-02", "NUT-05"], "reason": "Calibrated so lean mass stays almost constant in a 500 kcal deficit with lifting (V-05)."},
+    {"id": "phi_ref_sets", "value": 6, "unit": "sets/week", "min": 1, "max": 15, "label": "Assumption", "source": [], "reason": "Average volume assumed to give full protection."},
+    {"id": "phi_protein_low_g_per_kg", "value": 0.8, "unit": "g/kg/day", "min": 0.4, "max": 1.2, "label": "Assumption", "source": ["NUT-05"], "reason": "Point where protection starts to fade; NUT-05 only compared 1.2 and 2.4."},
+    {"id": "phi_protein_min_factor", "value": 0.3, "unit": "1", "min": 0, "max": 1, "label": "Assumption", "source": ["NUT-05"], "reason": "Protection that remains at low protein."},
+    {"id": "phi_safe_rate_per_week", "value": 0.007, "unit": "1/week", "min": 0.004, "max": 0.01, "label": "Evidence", "source": ["NUT-03"], "reason": "Rate of the slow group.", "number_in_abstract": true},
+    {"id": "phi_fast_rate_per_week", "value": 0.014, "unit": "1/week", "min": 0.01, "max": 0.02, "label": "Evidence", "source": ["NUT-03"], "reason": "Rate of the fast group.", "number_in_abstract": true},
+    {"id": "phi_rate_min_factor", "value": 0.5, "unit": "1", "min": 0, "max": 1, "label": "Estimate", "source": ["NUT-03"], "reason": "The fast group gained no lean mass; the size is our estimate."},
+    {"id": "phi_sleep_per_hour", "value": 0.05, "unit": "1/h", "min": 0, "max": 0.2, "label": "Estimate", "source": ["SLP-03"], "reason": "Kept small because SLP-03 had only 10 people for 14 days."},
+    {"id": "protected_lean_tau_days", "value": 180, "unit": "days", "min": 60, "max": 720, "label": "Assumption", "source": [], "reason": "Prevents repeated weight cycling from adding lean mass without limit."},
+    {"id": "muscle_share_of_lean", "value": 0.5, "unit": "1", "min": 0.2, "max": 0.8, "label": "Assumption", "source": ["ANT-01"], "reason": "Share of lean change counted as skeletal muscle, set equal to the muscle share of lean mass in men."},
+    {"id": "muscle_lean_ratio_male", "value": 0.5, "unit": "1", "min": 0.42, "max": 0.58, "label": "Estimate", "source": ["ANT-01"], "reason": "33.0 kg of muscle and 38.4% of body weight, with fat estimated at 24%."},
+    {"id": "muscle_lean_ratio_female", "value": 0.45, "unit": "1", "min": 0.36, "max": 0.54, "label": "Estimate", "source": ["ANT-01"], "reason": "21.0 kg of muscle and 30.6% of body weight, with fat estimated at 33%."}
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "parameter": [
+    {"id": "sleep_need_hours", "value": 8.0, "unit": "h", "min": 6.5, "max": 9.5, "label": "Assumption", "source": [], "reason": "Average; each character is shifted a little."},
+    {"id": "sleep_need_sd_hours", "value": 0.5, "unit": "h", "min": 0, "max": 1, "label": "Assumption", "source": [], "reason": "Width of the difference between characters."},
+    {"id": "full_night_sleep_hours", "value": 8, "unit": "h", "min": 7, "max": 9, "label": "Simplification", "source": ["SLP-01"], "reason": "One night without sleep equals losing eight hours."},
+    {"id": "sleep_loss_synthesis", "value": 0.18, "unit": "1", "min": 0, "max": 0.3, "label": "Evidence", "source": ["SLP-01"], "reason": ""},
+    {"id": "short_sleep_ref_hours", "value": 2, "unit": "h", "min": 1, "max": 4, "label": "Evidence", "source": ["SLP-02"], "reason": "Short sleep is defined as 6 hours or less."},
+    {"id": "sleep_loss_strength", "value": 0.0285, "unit": "1", "min": 0, "max": 0.05, "label": "Evidence", "source": ["SLP-02"], "reason": ""},
+    {"id": "sleep_loss_endurance", "value": 0.0555, "unit": "1", "min": 0, "max": 0.1, "label": "Evidence", "source": ["SLP-02"], "reason": ""},
+    {"id": "sleep_debt_tau_days", "value": 4, "unit": "days", "min": 1, "max": 14, "label": "Assumption", "source": [], "reason": "Sleep debt fades after a few days of enough sleep."}
+  ]
+}

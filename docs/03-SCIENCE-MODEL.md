@@ -1,0 +1,207 @@
+# Science model
+
+What the FORMA simulation calculates, where the numbers come from and how sure we are.
+
+- Codes such as `HYP-01` point to the [evidence register](research/evidence-register.md), which lists DOI, population, strength of evidence and limitations.
+- Every parameter is in `data/params`, with its label, range, reason and source.
+- Results and known mismatches are in the [validation report](reports/M1-validation.md).
+- This document covers the planned game too. Parts that are not in the code yet are marked **planned**.
+
+**FORMA is an educational model. It does not predict what will happen to your body and does not replace a doctor or another professional.**
+
+## 1. Honesty rules
+
+Every mechanism carries one label, which players can also see.
+
+| Label | Meaning | Parameters |
+|---|---|---|
+| **Evidence** | Direction and approximate size are supported by human research | 33 |
+| **Estimate** | The direction is supported; we calibrated the formula or the number | 45 |
+| **Assumption** | A design choice, because data are missing or not read yet | 81 |
+| **Simplification** | Known to be more complicated, kept simple on purpose | 18 |
+
+1. A number without a label and reason, or an Evidence number without a source, stops the build.
+2. Before a number enters the code, we read the full text. If it is not accessible, only numbers in the abstract may be used. Of 108 sources, 16 have been read partly in full text and 92 as abstracts.
+3. Results are shown as ranges where individuals differ.
+4. A validation target is written before a number is tuned.
+5. A mechanism that cannot be simulated honestly goes to [section 15](#15-deliberately-not-simulated).
+
+The approach follows the ideas in MET-02: state the purpose, record versions, report uncertainty and write down limits.
+
+## 2. Three time scales
+
+| Scale | Step | What is calculated | Status |
+|---|---|---|---|
+| Repetition | 1/120 second | Bar path, joint loads, speed, failure | Planned for M3 |
+| Session | Per set and rest period | Repetitions, fatigue, effective sets | In the code |
+| Day | One day | Body composition, muscle, strength, fitness, sleep | In the code |
+
+There is no shortcut from "played well" to "gained muscle". Sets create a stimulus, and the daily model decides what the body does with it.
+
+## 3. Creating a character
+
+Genetics sets the *starting point* and *speed*. It never rules out improvement.
+
+| Property | How it is set | Label and basis |
+|---|---|---|
+| Starting muscle mass | From height, weight, sex and body fat | Estimate, ANT-01 |
+| Speed of muscle growth | Varies between people, always above zero | Estimate, HYP-10, HYP-11 |
+| Ceiling for muscle size | On average 1.35 times untrained size | Assumption, checked against HYP-16 |
+| VO2max response | Varies widely; partly inherited | Estimate, CAR-01 |
+| Baseline strength | Varies between people | Assumption, ANT-05 |
+
+- **Men and women** gain a similar *percentage* of muscle. Women on average start with less absolute mass (HYP-13).
+- **Heritability describes populations.** FORMA never says "your genetics are 47%".
+- Characters are at least 18 years old.
+
+## 4. Energy and body composition
+
+```
+energy in − energy out = 39.5·Δfat + 7.6·Δlean + 17.6·Δglycogen     (MJ per kg)     Evidence, END-01
+```
+
+| Part of energy out | Formula (kcal per day) | Label and basis |
+|---|---|---|
+| Rest, starting value | 370 + 21.6 × fat-free mass | Evidence, END-04 |
+| Rest, change | 3.2 × Δfat + 22 × Δlean | Evidence, END-15 |
+| Daily activity | 10 × activity level × weight | Evidence, END-15 |
+| Exercise | (MET − 1) × weight × hours × (1 − 0.28) | END-13; compensation is an Estimate, END-06 |
+| Digesting food | intake × (0.10 + 0.22 × (protein share − 0.15)) | Estimate, END-09 |
+| Metabolic adaptation | Moves toward 0.14 × the change in intake, over 14 days | Estimate, END-15, END-10; the 14 days are an Assumption |
+| Building tissue | 180 × Δfat + 230 × Δlean | Evidence, END-15 |
+
+**Fat or lean?** The energy gap is split with the Forbes relation (END-15, END-03):
+
+```
+Δlean / Δfat = (10.4 / fat mass) × φ
+```
+
+φ is 1 without lifting and falls to 0.55 when a person lifts in a deficit. This is an **Estimate**, calibrated so that lifting in a deficit of about 500 kcal keeps fat-free mass roughly stable, as in NUT-02. Too little protein (NUT-05), very fast weight loss (NUT-03) or short sleep weaken the protection.
+
+The sleep effect is small on purpose. SLP-03 had 10 people for 14 days, and by our calculation the tissue energy did not balance between its conditions, so part of the "lean" loss was probably water.
+
+Eating more than needed does not speed up muscle growth in the model. A faster surplus mainly adds fat (NUT-04).
+
+## 5. Why the scale moves
+
+Scale weight = tissue + glycogen and its water + gut content + fluid + scale error.
+
+- Each gram of glycogen is stored with about 2.7 g of water (END-01), or at least 3 g according to END-11. A 400 g change moves the scale by about 1.5 kg without any change in fat.
+- Gut content and daily fluid changes are **Assumptions**.
+
+## 6. Stimulus from a set
+
+```
+effective sets = Σ role × closeness to failure × rest × load range
+```
+
+| Factor | Value | Label and basis |
+|---|---|---|
+| Role | 1 for main muscles, 0.5 for assisting muscles | Evidence, HYP-01 |
+| Closeness to failure | Full with 0–2 repetitions left, then slowly less | Direction HYP-03, HYP-04; slope is an Assumption |
+| Rest between sets | Full from 90 seconds, 0.86 at 60 seconds | Estimate, HYP-08 |
+| Load | Equal from light to heavy as long as sets are hard | HYP-06; the lower limit is an Assumption |
+| Frequency, tempo, equipment | No bonus when weekly sets are equal | HYP-01, HYP-05, HYP-07 |
+
+Training to failure is not required for growth. It slows recovery for 24–48 hours (FAT-03).
+
+## 7. Muscle growth
+
+Each muscle moves toward the size its weekly training can maintain:
+
+```
+target size = 1 + (ceiling − 1) · (1 − e^(−sets/8))
+change per week = 0.0226 · response · nutrition · (target size − size)
+```
+
+| Effective sets per week | 2 | 5 | 10 | 12 | 20 | 30 |
+|---|---|---|---|---|---|---|
+| Size gain after 12 weeks, average beginner | 1.8% | 3.9% | 5.9% | 6.4% | 7.6% | 8.1% |
+
+- **Evidence:** more sets give more growth with smaller and smaller returns (HYP-01, HYP-02).
+- **Estimate:** the exponential shape, the 8 sets and the speed, calibrated to 12-week results.
+- **Assumption:** the average ceiling of 1.35.
+
+A plateau appears from the formula, without a level cap. Muscle soreness and muscle damage do **not** cause growth in the model (HYP-14, FAT-04).
+
+## 8. Strength
+
+```
+1RM = baseline × size of the muscles involved × (1 + skill)
+skill(t) = 0.24·(1 − e^(−t/8)) + 0.27·(1 − e^(−t/45))        t = weeks of practising that lift
+```
+
+- **Evidence:** early strength gains come mainly from the nervous system (STR-03), and strength improves most in the lift that is trained (STR-04).
+- **Estimate:** both skill parts are calibrated to STR-01, which followed 14,690 people.
+- Loads of 80% of 1RM and above improve skill faster (HYP-05, HYP-06).
+
+## 9. Stopping and returning
+
+- With less training the target size drops, and muscle slowly shrinks at the same rate.
+- **Muscle memory:** below a previous peak, growth is 1.5 times faster. This is an **Assumption**. DET-02 supports fast recovery, but its abstract does not give a size, and the cell mechanism is not proven to help (DET-03).
+
+## 10. Repetitions and failure
+
+Repetitions at a given load follow the table in STR-05: on average about 5 at 90% of 1RM and 15 at 70%, with large differences between people. The bench press and leg press have their own curves.
+
+**Planned for M3:** bar speed that drops near failure (STR-06, STR-07), sticking points calculated from joint loads and body proportions (STR-08, ANT-04), and balance from the centre of mass (BIO-01). One strength curve per joint will be a **Simplification**.
+
+## 11. Recovery, sleep and soreness
+
+| Mechanism | Design | Label and basis |
+|---|---|---|
+| Local fatigue | Per muscle, halves in about a day; more after failure | Estimate, FAT-03 |
+| Whole-body fatigue | From total training and lost sleep | Assumption; the classic model is known to be unstable (FAT-02) |
+| Short sleep | Lowers strength and endurance; a night without sleep lowers protein synthesis | Evidence for the direction, SLP-01, SLP-02 |
+| Muscle soreness | From unfamiliar work; affects comfort only | Assumption for size; not a measure of success, FAT-04 |
+
+FORMA has no "overtraining meter", because no single test identifies overtraining (FAT-01).
+
+## 12. Cardio
+
+- Training raises VO2max by an amount calibrated to CAR-01 and CAR-02, with large differences between people.
+- Average maximum heart rate is 208 − 0.7 × age (CAR-04).
+- After stopping, VO2max falls: −7% by day 21 and −16% by day 56 in CAR-03, a study of only 7 people. Beyond 84 days the curve is an extrapolation.
+- Cardio does not "kill gains": CON-01 found almost no loss of muscle growth or maximal strength, and a small loss of explosive strength.
+
+## 13. Nutrition, health and injury
+
+- **Protein** helps up to about 1.6 g per kg per day, then the curve flattens (NUT-01).
+- **Too little energy** harms health and performance (HEA-05). FORMA Lab does not offer a deficit to characters who are already lean or underweight.
+- **Injury** rates per 1,000 hours come from INJ-01 and INJ-02. Fatigue and sudden jumps in training shift the risk by 0.5–2 times, which is an **Assumption**. We do not use the acute:chronic workload ratio, because the evidence does not support it (INJ-03). Strength training itself is linked to fewer sports injuries (INJ-04).
+- **Planned:** a virtual health check that shows trends and uncertainty, never the name of a disease. Reference ranges have no sources yet, so it is not ready.
+
+## 14. Psychology, supplements and performance-enhancing substances
+
+**Three findings shape the design:** calorie tracking can worsen eating disorders (PSY-03), comparing bodies online is linked to worse body image (PSY-04), and exercise addiction occurs more often alongside eating disorders (PSY-05). The resulting rules are in the [game design, section 6](01-GAME-DESIGN.md#6-player-safety).
+
+**Supplements (planned).** Few have good evidence (SUP-01). Creatine and caffeine come first (SUP-02, SUP-03).
+
+**Performance-enhancing substances (planned, educational, off by default).** Exposure appears only as an abstract category: none, low, moderate or high. Benefits always come with their consequences for the heart, mortality and hormones (AAS-01 to AAS-05). Substance names, doses, cycles, combinations and methods of use are banned from all text and data, and the Lab may never search for an "optimal" exposure.
+
+## 15. Deliberately not simulated
+
+| Topic | Reason |
+|---|---|
+| Menstrual phase as a performance modifier | A meta-analysis found a very small average effect with large differences between studies ([McNulty et al. 2020](https://doi.org/10.1007/s40279-020-01319-3)) |
+| Daily hormones as the driver of growth | No source in the register supports numbers for one person |
+| Exact shifts between muscle fibre types | The evidence is not uniform (HYP-15) |
+| Muscle activation (EMG) as a measure of growth | EMG cannot be read directly as growth or strength (BIO-03) |
+| Life expectancy, diagnosis and personal disease risk | Cannot be justified, and it is medical |
+
+## 16. Open gaps
+
+| Gap | Needed before |
+|---|---|
+| Body fat affects lean mass too strongly during a diet, especially in lean athletes (V-05, NUT-03) | The model is presented as more than a prototype |
+| Muscle growth over 5–6 months is probably too fast (V-07) | The same |
+| Full texts of HYP-01, HYP-03, CAR-03, STR-01 and NUT-02 | The same |
+| Measurement error of scales, tape measures and body fat devices | The same |
+| **Review by exercise physiologists and doctors** | The same |
+| Maximum joint strength at each angle | M3 |
+| How fat storage differs between body regions and people | M4 |
+| Recovery time by type of injury | M5 |
+| Reference ranges for blood markers | Health check module |
+| Effects of substances on blood lipids, liver, kidneys and fertility | Substance module |
+
+If you can help close one of these gaps, please [open an issue](https://github.com/Dzakiudin/forma/issues).

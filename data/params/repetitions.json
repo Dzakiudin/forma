@@ -1,0 +1,24 @@
+{
+  "parameter": [
+    {"id": "rep_general_90", "value": 5.0, "unit": "repetitions", "min": 3, "max": 7, "label": "Evidence", "source": ["STR-05"], "reason": ""},
+    {"id": "rep_general_80", "value": 8.7, "unit": "repetitions", "min": 7, "max": 11, "label": "Estimate", "source": ["STR-05"], "reason": "Interpolated between 5 and 15; the table is published as an image."},
+    {"id": "rep_general_70", "value": 15.0, "unit": "repetitions", "min": 11, "max": 18, "label": "Evidence", "source": ["STR-05"], "reason": ""},
+    {"id": "rep_general_50", "value": 37, "unit": "repetitions", "min": 20, "max": 60, "label": "Assumption", "source": ["STR-05"], "reason": "Extrapolated; the source's estimates at light loads are less precise."},
+    {"id": "rep_general_30", "value": 90, "unit": "repetitions", "min": 40, "max": 160, "label": "Assumption", "source": ["STR-05"], "reason": "Extrapolated; the source's estimates at light loads are less precise."},
+    {"id": "rep_bench_90", "value": 5.0, "unit": "repetitions", "min": 3, "max": 7, "label": "Estimate", "source": ["STR-05"], "reason": "Uses the general value."},
+    {"id": "rep_bench_80", "value": 8.8, "unit": "repetitions", "min": 7, "max": 11, "label": "Evidence", "source": ["STR-05"], "reason": ""},
+    {"id": "rep_bench_70", "value": 14.1, "unit": "repetitions", "min": 11, "max": 18, "label": "Evidence", "source": ["STR-05"], "reason": ""},
+    {"id": "rep_bench_50", "value": 33, "unit": "repetitions", "min": 20, "max": 60, "label": "Assumption", "source": ["STR-05"], "reason": "Extrapolated."},
+    {"id": "rep_bench_30", "value": 78, "unit": "repetitions", "min": 40, "max": 160, "label": "Assumption", "source": ["STR-05"], "reason": "Extrapolated."},
+    {"id": "rep_legpress_90", "value": 8.0, "unit": "repetitions", "min": 4, "max": 11, "label": "Estimate", "source": ["STR-05"], "reason": "Extrapolated from 80% and 70%."},
+    {"id": "rep_legpress_80", "value": 13.1, "unit": "repetitions", "min": 9, "max": 18, "label": "Evidence", "source": ["STR-05"], "reason": ""},
+    {"id": "rep_legpress_70", "value": 19.0, "unit": "repetitions", "min": 13, "max": 26, "label": "Evidence", "source": ["STR-05"], "reason": ""},
+    {"id": "rep_legpress_50", "value": 42, "unit": "repetitions", "min": 25, "max": 80, "label": "Assumption", "source": ["STR-05"], "reason": "Extrapolated."},
+    {"id": "rep_legpress_30", "value": 100, "unit": "repetitions", "min": 50, "max": 200, "label": "Assumption", "source": ["STR-05"], "reason": "Extrapolated."},
+    {"id": "rep_sd_80", "value": 2.51, "unit": "repetitions", "min": 1.5, "max": 4, "label": "Evidence", "source": ["STR-05"], "reason": ""},
+    {"id": "rep_sd_60", "value": 4.36, "unit": "repetitions", "min": 3, "max": 7, "label": "Evidence", "source": ["STR-05"], "reason": ""},
+    {"id": "acute_fatigue_per_set", "value": 0.13, "unit": "1", "min": 0.05, "max": 0.3, "label": "Assumption", "source": [], "reason": "Momentary drop in 1RM after a set to failure; chosen so the next set loses 1-3 repetitions."},
+    {"id": "acute_fatigue_tau_seconds", "value": 110, "unit": "s", "min": 40, "max": 300, "label": "Assumption", "source": [], "reason": "Recovery during rest between sets."},
+    {"id": "quality_repetition_loss", "value": 0.15, "unit": "1", "min": 0, "max": 0.4, "label": "Assumption", "source": [], "reason": "Poor technique lowers repetitions; it does not change growth at the same effective sets."}
+  ]
+}

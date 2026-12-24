@@ -1,0 +1,9 @@
+{
+  "parameter": [
+    {"id": "minutes_per_set", "value": 2.5, "unit": "min", "min": 1, "max": 6, "label": "Assumption", "source": [], "reason": "Time for one set including its rest; used to compute training time."},
+    {"id": "deficit_bmi_min", "value": 18.5, "unit": "kg/m2", "min": 18.5, "max": 20, "label": "Simplification", "source": [], "reason": "Safety decision: lean characters do not run a deficit."},
+    {"id": "deficit_fat_margin", "value": 0.04, "unit": "1", "min": 0.03, "max": 0.1, "label": "Simplification", "source": [], "reason": "Safety decision: a deficit stops before fat gets close to the lower limit."},
+    {"id": "protein_share_max", "value": 0.4, "unit": "1", "min": 0.25, "max": 0.5, "label": "Assumption", "source": [], "reason": "Protein never takes more than this share of energy."},
+    {"id": "muscle_measurement_error_sd", "value": 5.4, "unit": "percentage points", "min": 2, "max": 8, "label": "Estimate", "source": ["HYP-10"], "reason": "Calibrated so the spread of measured results matches the source; covers device error and biological ups and downs."}
+  ]
+}

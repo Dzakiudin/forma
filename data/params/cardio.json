@@ -1,0 +1,22 @@
+{
+  "parameter": [
+    {"id": "vo2_base_male_ml", "value": 42, "unit": "ml/kg/min", "min": 30, "max": 50, "label": "Estimate", "source": ["CAR-03"], "reason": "Sedentary comparison group 43.3."},
+    {"id": "vo2_base_female_ml", "value": 35, "unit": "ml/kg/min", "min": 25, "max": 45, "label": "Assumption", "source": [], "reason": "Lower than for men; a source has not been looked up yet."},
+    {"id": "vo2_base_sd_ml", "value": 5, "unit": "ml/kg/min", "min": 0, "max": 10, "label": "Assumption", "source": [], "reason": "Width of the spread between characters."},
+    {"id": "vo2_gain_ceiling", "value": 0.265, "unit": "1", "min": 0.1, "max": 0.6, "label": "Estimate", "source": ["CAR-01", "CAR-02"], "reason": "Calibrated jointly to V-16: +0.40 L/min (CAR-01) and +0.51 L/min (CAR-02). The interval session used in the test (25 minutes at 95% VO2max) is our assumption."},
+    {"id": "vo2_ref_dose", "value": 150, "unit": "equivalent min/week", "min": 10, "max": 200, "label": "Estimate", "source": ["CAR-01", "CAR-02"], "reason": "Calibrated jointly to V-16: +0.40 L/min (CAR-01) and +0.51 L/min (CAR-02). The interval session used in the test (25 minutes at 95% VO2max) is our assumption."},
+    {"id": "vo2_gain_tau_days", "value": 35, "unit": "days", "min": 14, "max": 90, "label": "Assumption", "source": ["CAR-01", "CAR-02"], "reason": "Chosen, not fitted: a tau of 25 or 35 days can both satisfy V-16."},
+    {"id": "vo2_intensity_zero", "value": 0.4, "unit": "VO2max", "min": 0.2, "max": 0.5, "label": "Assumption", "source": [], "reason": "Intensity at which the stimulus begins."},
+    {"id": "vo2_intensity_ref", "value": 0.75, "unit": "VO2max", "min": 0.6, "max": 0.9, "label": "Estimate", "source": ["CAR-01"], "reason": "Final intensity of the HERITAGE programme; one minute here counts as one equivalent minute."},
+    {"id": "vo2_intensity_exponent", "value": 3.0, "unit": "1", "min": 1, "max": 4, "label": "Estimate", "source": ["CAR-02"], "reason": "Calibrated jointly to V-16: +0.40 L/min (CAR-01) and +0.51 L/min (CAR-02). The interval session used in the test (25 minutes at 95% VO2max) is our assumption."},
+    {"id": "vo2_response_cv", "value": 0.5, "unit": "1", "min": 0, "max": 0.8, "label": "Estimate", "source": ["CAR-01"], "reason": "Some people barely improve, others gain more than 1 L/min."},
+    {"id": "vo2_detraining_share", "value": 0.19, "unit": "1", "min": 0.1, "max": 0.5, "label": "Estimate", "source": ["CAR-03"], "reason": "Fitted to three points: days 21, 56 and 84."},
+    {"id": "vo2_detraining_tau_days", "value": 39, "unit": "days", "min": 15, "max": 120, "label": "Estimate", "source": ["CAR-03"], "reason": "Fitted to three points: days 21, 56 and 84."},
+    {"id": "hr_max_intercept", "value": 208, "unit": "beats/min", "min": 200, "max": 220, "label": "Evidence", "source": ["CAR-04"], "reason": "", "number_in_abstract": true},
+    {"id": "hr_max_per_year", "value": 0.7, "unit": "beats/min/year", "min": 0.5, "max": 1, "label": "Evidence", "source": ["CAR-04"], "reason": "", "number_in_abstract": true},
+    {"id": "hr_max_sd", "value": 7, "unit": "beats/min", "min": 0, "max": 12, "label": "Assumption", "source": [], "reason": "Offset between individuals."},
+    {"id": "vo2_fat_ref_male", "value": 0.2, "unit": "1", "min": 0.1, "max": 0.3, "label": "Assumption", "source": [], "reason": "Converts ml/kg of body weight to per kg of fat-free mass."},
+    {"id": "vo2_fat_ref_female", "value": 0.28, "unit": "1", "min": 0.2, "max": 0.4, "label": "Assumption", "source": [], "reason": "Converts ml/kg of body weight to per kg of fat-free mass."},
+    {"id": "intensity_max", "value": 1.3, "unit": "VO2max", "min": 1, "max": 2, "label": "Assumption", "source": [], "reason": "Input limit for cardio intensity."}
+  ]
+}

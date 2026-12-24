@@ -1,0 +1,19 @@
+{
+  "parameter": [
+    {"id": "age_min_years", "value": 18, "unit": "years", "min": 18, "max": 18, "label": "Simplification", "source": [], "reason": "Safety decision: adult characters only."},
+    {"id": "age_max_years", "value": 80, "unit": "years", "min": 60, "max": 100, "label": "Simplification", "source": ["HYP-10"], "reason": "Participants in the training-response study were up to 78 years old."},
+    {"id": "height_min_cm", "value": 130, "unit": "cm", "min": 120, "max": 150, "label": "Simplification", "source": [], "reason": "Input limit."},
+    {"id": "height_max_cm", "value": 220, "unit": "cm", "min": 200, "max": 240, "label": "Simplification", "source": [], "reason": "Input limit."},
+    {"id": "bmi_min", "value": 14, "unit": "kg/m2", "min": 12, "max": 16, "label": "Simplification", "source": [], "reason": "Below this the model does not apply and the simulation stops."},
+    {"id": "bmi_max", "value": 70, "unit": "kg/m2", "min": 50, "max": 90, "label": "Simplification", "source": [], "reason": "Above this the model does not apply and the simulation stops."},
+    {"id": "fat_min_male", "value": 0.04, "unit": "1", "min": 0.02, "max": 0.06, "label": "Simplification", "source": [], "reason": "Below this the model does not apply and the simulation stops."},
+    {"id": "fat_min_female", "value": 0.1, "unit": "1", "min": 0.06, "max": 0.14, "label": "Simplification", "source": [], "reason": "Below this the model does not apply and the simulation stops."},
+    {"id": "fat_max", "value": 0.65, "unit": "1", "min": 0.5, "max": 0.75, "label": "Simplification", "source": [], "reason": "Above this the model does not apply and the simulation stops."},
+    {"id": "intake_max_kcal", "value": 20000, "unit": "kcal/day", "min": 8000, "max": 30000, "label": "Simplification", "source": [], "reason": "Input limit."},
+    {"id": "max_sets_per_day", "value": 100, "unit": "sets", "min": 40, "max": 300, "label": "Simplification", "source": [], "reason": "Input limit per muscle."},
+    {"id": "talent_z_max", "value": 2.5, "unit": "standard deviations", "min": 1.5, "max": 4, "label": "Assumption", "source": [], "reason": "Cuts the tails of the talent distribution so no impossible bodies appear."},
+    {"id": "glycogen_max_use", "value": 0.5, "unit": "1", "min": 0.2, "max": 0.9, "label": "Assumption", "source": ["END-12"], "reason": "Limit on how much of the store can be used in one day."},
+    {"id": "bmi_start_min", "value": 16, "unit": "kg/m2", "min": 14, "max": 18.5, "label": "Assumption", "source": [], "reason": "New characters do not start at the edge of the model's range."},
+    {"id": "start_fat_margin", "value": 0.02, "unit": "1", "min": 0, "max": 0.1, "label": "Assumption", "source": [], "reason": "New characters start slightly above the lower fat limit so they do not leave the model's range at once."}
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "parameter": [
+    {"id": "water_per_glycogen", "value": 2.7, "unit": "g/g", "min": 2, "max": 4, "label": "Evidence", "source": ["END-01", "END-11"], "reason": ""},
+    {"id": "glycogen_normal_g_per_kg_muscle", "value": 17, "unit": "g/kg", "min": 11, "max": 25, "label": "Estimate", "source": ["END-12"], "reason": "462 mmol/kg dry mass times 0.162 g/mmol and a dry muscle share of about 23%."},
+    {"id": "glycogen_factor_low", "value": 0.45, "unit": "1", "min": 0.2, "max": 0.8, "label": "Evidence", "source": ["END-12"], "reason": "462 minus 253 mmol/kg.", "number_in_abstract": true},
+    {"id": "glycogen_factor_high", "value": 1.22, "unit": "1", "min": 1, "max": 1.6, "label": "Evidence", "source": ["END-12"], "reason": "462 plus 102 mmol/kg.", "number_in_abstract": true},
+    {"id": "carb_low_g_per_kg", "value": 1, "unit": "g/kg/day", "min": 0, "max": 3, "label": "Assumption", "source": ["END-12"], "reason": "Low-intake threshold."},
+    {"id": "carb_normal_g_per_kg", "value": 4, "unit": "g/kg/day", "min": 3, "max": 6, "label": "Assumption", "source": ["END-12"], "reason": "Normal-intake threshold."},
+    {"id": "carb_high_g_per_kg", "value": 8, "unit": "g/kg/day", "min": 6, "max": 12, "label": "Assumption", "source": ["END-12"], "reason": "High-intake threshold."},
+    {"id": "glycogen_rate_per_day", "value": 0.6, "unit": "1/day", "min": 0.2, "max": 1, "label": "Assumption", "source": ["END-12"], "reason": "Refilling is mostly complete within 1-2 days."},
+    {"id": "glycogen_per_set_g", "value": 2, "unit": "g/set", "min": 0, "max": 8, "label": "Assumption", "source": ["NUT-07"], "reason": "Use per set; NUT-07 says carbohydrate rarely limits an ordinary session."},
+    {"id": "gut_kg_per_1000_kcal", "value": 0.4, "unit": "kg/1000 kcal", "min": 0.1, "max": 1, "label": "Assumption", "source": [], "reason": "Gut content follows the amount of food."},
+    {"id": "gut_rate_per_day", "value": 0.6, "unit": "1/day", "min": 0.2, "max": 1, "label": "Assumption", "source": [], "reason": "Gut content turns over within 1-3 days."},
+    {"id": "fluid_sd_kg", "value": 0.45, "unit": "kg", "min": 0, "max": 1.5, "label": "Assumption", "source": ["END-14"], "reason": "Daily ups and downs from salt and water."},
+    {"id": "device_sd_kg", "value": 0.05, "unit": "kg", "min": 0, "max": 0.5, "label": "Assumption", "source": [], "reason": "Error of a home scale; no source found yet."}
+  ]
+}

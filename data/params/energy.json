@@ -1,0 +1,30 @@
+{
+  "parameter": [
+    {"id": "rho_fat_mj_per_kg", "value": 39.5, "unit": "MJ/kg", "min": 38, "max": 40.5, "label": "Evidence", "source": ["END-01"], "reason": ""},
+    {"id": "rho_lean_mj_per_kg", "value": 7.6, "unit": "MJ/kg", "min": 4.5, "max": 8.5, "label": "Evidence", "source": ["END-01"], "reason": "END-15 uses 1,100 kcal/kg (4.6 MJ/kg); we use END-01 because it covers protein together with its cell water."},
+    {"id": "rho_glycogen_mj_per_kg", "value": 17.6, "unit": "MJ/kg", "min": 16, "max": 18, "label": "Evidence", "source": ["END-01"], "reason": ""},
+    {"id": "storage_cost_fat_kcal_per_kg", "value": 180, "unit": "kcal/kg", "min": 0, "max": 400, "label": "Evidence", "source": ["END-15"], "reason": ""},
+    {"id": "storage_cost_lean_kcal_per_kg", "value": 230, "unit": "kcal/kg", "min": 0, "max": 500, "label": "Evidence", "source": ["END-15"], "reason": ""},
+    {"id": "gamma_fat_kcal_per_kg", "value": 3.2, "unit": "kcal/kg/day", "min": 2, "max": 6, "label": "Evidence", "source": ["END-15"], "reason": ""},
+    {"id": "gamma_lean_kcal_per_kg", "value": 22, "unit": "kcal/kg/day", "min": 15, "max": 30, "label": "Evidence", "source": ["END-15"], "reason": ""},
+    {"id": "activity_kcal_per_kg", "value": 10, "unit": "kcal/kg/day", "min": 4, "max": 30, "label": "Evidence", "source": ["END-15"], "reason": "Value for people who sit a lot; multiplied by the character's activity level."},
+    {"id": "ree_intercept_kcal", "value": 370, "unit": "kcal/day", "min": 200, "max": 600, "label": "Evidence", "source": ["END-04"], "reason": "", "number_in_abstract": true},
+    {"id": "ree_per_lean_kg_kcal", "value": 21.6, "unit": "kcal/kg/day", "min": 18, "max": 26, "label": "Evidence", "source": ["END-04"], "reason": "", "number_in_abstract": true},
+    {"id": "tef_base", "value": 0.1, "unit": "1", "min": 0.05, "max": 0.15, "label": "Estimate", "source": ["END-09"], "reason": "Midpoint of the 5-15% range for mixed diets."},
+    {"id": "tef_per_protein_share", "value": 0.22, "unit": "1", "min": 0, "max": 0.5, "label": "Estimate", "source": ["END-09"], "reason": "Regression slope 0.22 with a large error (0.42)."},
+    {"id": "tef_ref_protein", "value": 0.15, "unit": "1", "min": 0.08, "max": 0.35, "label": "Estimate", "source": ["END-09"], "reason": "Usual protein share of energy in that study's mixed diets."},
+    {"id": "adaptation_share", "value": 0.14, "unit": "1", "min": 0, "max": 0.4, "label": "Estimate", "source": ["END-15", "END-10"], "reason": "What remains of 0.24 (TEF and adaptation combined) after a TEF of 0.10."},
+    {"id": "adaptation_sd", "value": 0.08, "unit": "1", "min": 0, "max": 0.2, "label": "Assumption", "source": ["END-08"], "reason": "END-08 shows large differences between people; the width of this spread is our choice."},
+    {"id": "adaptation_max_share", "value": 0.45, "unit": "1", "min": 0.2, "max": 0.7, "label": "Assumption", "source": ["END-08"], "reason": "Upper limit of the spread so no character burns off almost all surplus energy."},
+    {"id": "adaptation_tau_days", "value": 14, "unit": "days", "min": 3, "max": 60, "label": "Assumption", "source": [], "reason": "The END-15 table does not give the adjustment time; long-term results are almost insensitive to this number."},
+    {"id": "exercise_compensation", "value": 0.28, "unit": "1", "min": 0, "max": 0.7, "label": "Estimate", "source": ["END-06", "END-07"], "reason": "Its size is debated, so it is open in the Sandbox."},
+    {"id": "met_lifting", "value": 4.0, "unit": "MET", "min": 3, "max": 6, "label": "Assumption", "source": ["END-13"], "reason": "The per-activity values in the Compendium have not been extracted yet."},
+    {"id": "kcal_per_met_kg_hour", "value": 1.0, "unit": "kcal/(MET kg h)", "min": 0.95, "max": 1.05, "label": "Simplification", "source": [], "reason": "Common definition of the MET, rounded."},
+    {"id": "vo2_rest_ml_per_kg_minute", "value": 3.5, "unit": "ml/kg/min", "min": 2.5, "max": 4, "label": "Simplification", "source": [], "reason": "Common definition of 1 MET in oxygen units."},
+    {"id": "appetite_kcal_per_kg", "value": 95, "unit": "kcal/day per kg", "min": 0, "max": 150, "label": "Estimate", "source": ["END-15"], "reason": "Used in both directions; the original data only cover weight loss."},
+    {"id": "kcal_per_g_protein", "value": 4, "unit": "kcal/g", "min": 3.5, "max": 4.5, "label": "Simplification", "source": [], "reason": "General Atwater factor."},
+    {"id": "kcal_per_g_carb", "value": 4, "unit": "kcal/g", "min": 3.5, "max": 4.5, "label": "Simplification", "source": [], "reason": "General Atwater factor."},
+    {"id": "default_protein_g_per_kg", "value": 1.6, "unit": "g/kg/day", "min": 0.8, "max": 2.4, "label": "Assumption", "source": ["NUT-01"], "reason": "Default eating pattern for characters the player does not control."},
+    {"id": "default_carb_share", "value": 0.5, "unit": "1", "min": 0.2, "max": 0.7, "label": "Assumption", "source": [], "reason": "Default eating pattern for characters the player does not control."}
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "parameter": [
+    {"id": "ceiling_mean", "value": 1.35, "unit": "1", "min": 1.1, "max": 1.6, "label": "Assumption", "source": ["HYP-16"], "reason": "Checked against the FFMI of non-users (V-09)."},
+    {"id": "ceiling_sd", "value": 0.08, "unit": "1", "min": 0, "max": 0.15, "label": "Assumption", "source": ["HYP-16"], "reason": "Width of the talent spread; no direct data yet."},
+    {"id": "ceiling_min", "value": 1.12, "unit": "1", "min": 1.02, "max": 1.3, "label": "Assumption", "source": [], "reason": "Every character can always improve."},
+    {"id": "ceiling_max", "value": 1.6, "unit": "1", "min": 1.4, "max": 2, "label": "Assumption", "source": ["HYP-16"], "reason": "Cuts the tail of the spread."},
+    {"id": "volume_ref_sets", "value": 8, "unit": "sets/week", "min": 3, "max": 15, "label": "Estimate", "source": ["HYP-01", "HYP-02"], "reason": "Calibrated to +0.37 points per set (V-03)."},
+    {"id": "adaptation_rate_per_week", "value": 0.0226, "unit": "1/week", "min": 0.01, "max": 0.05, "label": "Estimate", "source": ["HYP-02", "HYP-09"], "reason": "Gives a saturated gain of 8.3% in 12 weeks; time constant 44 weeks."},
+    {"id": "response_cv", "value": 0.49, "unit": "1", "min": 0, "max": 0.8, "label": "Estimate", "source": ["HYP-10", "HYP-11"], "reason": "True spread; part of the observed spread is measurement error."},
+    {"id": "response_min", "value": 0.2, "unit": "1", "min": 0.05, "max": 0.5, "label": "Assumption", "source": [], "reason": "The response is always above zero."},
+    {"id": "response_max", "value": 3.0, "unit": "1", "min": 2, "max": 5, "label": "Assumption", "source": ["HYP-10"], "reason": "Cuts the tail of the spread."},
+    {"id": "muscle_memory_multiplier", "value": 1.5, "unit": "1", "min": 1, "max": 3, "label": "Assumption", "source": ["DET-02"], "reason": "Size returns faster; the abstract does not say by how much."},
+    {"id": "assisting_set_weight", "value": 0.5, "unit": "1", "min": 0, "max": 1, "label": "Evidence", "source": ["HYP-01"], "reason": "", "number_in_abstract": true},
+    {"id": "rir_full_stimulus", "value": 2, "unit": "repetitions", "min": 0, "max": 4, "label": "Assumption", "source": ["HYP-03", "HYP-04"], "reason": "The gap between failure and near failure is small (ES 0.12-0.19)."},
+    {"id": "rir_loss_per_rep", "value": 0.08, "unit": "1/repetition", "min": 0.02, "max": 0.2, "label": "Assumption", "source": ["HYP-03"], "reason": "The direction is supported; the abstract does not give the slope."},
+    {"id": "rest_short_seconds", "value": 60, "unit": "s", "min": 30, "max": 90, "label": "Evidence", "source": ["HYP-08"], "reason": ""},
+    {"id": "rest_sufficient_seconds", "value": 90, "unit": "s", "min": 60, "max": 180, "label": "Estimate", "source": ["HYP-08"], "reason": "No clear benefit above 90 seconds."},
+    {"id": "short_rest_factor", "value": 0.86, "unit": "1", "min": 0.6, "max": 1, "label": "Estimate", "source": ["HYP-08"], "reason": "0.48 divided by 0.56; their uncertainty ranges overlap."},
+    {"id": "full_load_fraction", "value": 0.3, "unit": "1RM", "min": 0.2, "max": 0.4, "label": "Assumption", "source": ["HYP-06"], "reason": "Lowest load that is still equivalent when sets go close to failure."},
+    {"id": "zero_load_fraction", "value": 0.1, "unit": "1RM", "min": 0, "max": 0.2, "label": "Assumption", "source": [], "reason": "Below this a movement no longer counts as lifting."},
+    {"id": "protein_sufficient_g_per_kg", "value": 1.62, "unit": "g/kg/day", "min": 1.2, "max": 2.2, "label": "Evidence", "source": ["NUT-01"], "reason": ""},
+    {"id": "protein_range_g_per_kg", "value": 0.82, "unit": "g/kg/day", "min": 0.4, "max": 1.2, "label": "Assumption", "source": ["NUT-01"], "reason": "Distance from the 0.8 minimum requirement to the saturation point."},
+    {"id": "protein_loss", "value": 0.3, "unit": "1", "min": 0, "max": 0.6, "label": "Estimate", "source": ["NUT-01"], "reason": "Supplementation adds 0.30 kg on top of about 1.1 kg."},
+    {"id": "protein_min_factor", "value": 0.5, "unit": "1", "min": 0.2, "max": 0.9, "label": "Assumption", "source": [], "reason": "Growth is not assumed to stop completely at very low protein."}
+  ]
+}

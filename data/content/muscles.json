@@ -1,0 +1,28 @@
+{
+  "label": "Assumption",
+  "source": ["ANT-02", "ANT-03"],
+  "reason": "Volume shares follow the size order in ANT-02 and ANT-03, but the numbers have not been taken from the full texts yet. The unlisted remainder is muscle outside the 21 groups.",
+  "muscle": [
+    {"id": "chest", "name": "Chest", "region": "upper", "share": 0.045},
+    {"id": "front_deltoid", "name": "Front deltoid", "region": "upper", "share": 0.012},
+    {"id": "side_deltoid", "name": "Side deltoid", "region": "upper", "share": 0.014},
+    {"id": "rear_deltoid", "name": "Rear deltoid", "region": "upper", "share": 0.012},
+    {"id": "latissimus", "name": "Lats", "region": "upper", "share": 0.05},
+    {"id": "trapezius", "name": "Traps", "region": "upper", "share": 0.035},
+    {"id": "rhomboid", "name": "Rhomboids", "region": "upper", "share": 0.012},
+    {"id": "erector_spinae", "name": "Spinal erectors", "region": "middle", "share": 0.07},
+    {"id": "biceps", "name": "Biceps", "region": "upper", "share": 0.017},
+    {"id": "brachialis", "name": "Brachialis", "region": "upper", "share": 0.014},
+    {"id": "triceps", "name": "Triceps", "region": "upper", "share": 0.04},
+    {"id": "forearms", "name": "Forearms", "region": "upper", "share": 0.04},
+    {"id": "abs", "name": "Abs", "region": "middle", "share": 0.035},
+    {"id": "oblique", "name": "Obliques", "region": "middle", "share": 0.045},
+    {"id": "gluteus_maximus", "name": "Gluteus maximus", "region": "lower", "share": 0.075},
+    {"id": "gluteus_medius", "name": "Gluteus medius", "region": "lower", "share": 0.035},
+    {"id": "quadriceps", "name": "Quadriceps", "region": "lower", "share": 0.165},
+    {"id": "hamstring", "name": "Hamstrings", "region": "lower", "share": 0.07},
+    {"id": "adductor", "name": "Adductors", "region": "lower", "share": 0.08},
+    {"id": "calf", "name": "Calves (gastrocnemius)", "region": "lower", "share": 0.035},
+    {"id": "soleus", "name": "Soleus", "region": "lower", "share": 0.045}
+  ]
+}

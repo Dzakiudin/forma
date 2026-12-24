@@ -1,0 +1,14 @@
+{"version": 6,
+ "configurePresets": [
+  {"name": "release", "generator": "Ninja", "binaryDir": "${sourceDir}/build/release", "cacheVariables": {"CMAKE_BUILD_TYPE": "Release", "CMAKE_CXX_COMPILER": "g++"}},
+  {"name": "debug", "generator": "Ninja", "binaryDir": "${sourceDir}/build/debug", "cacheVariables": {"CMAKE_BUILD_TYPE": "Debug", "CMAKE_CXX_COMPILER": "g++"}},
+  {"name": "sanitizer", "generator": "Ninja", "binaryDir": "${sourceDir}/build/sanitizer", "cacheVariables": {"CMAKE_BUILD_TYPE": "RelWithDebInfo", "CMAKE_CXX_COMPILER": "clang++", "FORMA_SANITIZER": "ON"}},
+  {"name": "wasm", "generator": "Ninja", "binaryDir": "${sourceDir}/build/wasm", "toolchainFile": "$env{EMSDK}/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake", "cacheVariables": {"CMAKE_BUILD_TYPE": "Release"}}
+ ],
+ "buildPresets": [{"name": "release", "configurePreset": "release"}, {"name": "debug", "configurePreset": "debug"}, {"name": "sanitizer", "configurePreset": "sanitizer"}, {"name": "wasm", "configurePreset": "wasm"}],
+ "testPresets": [
+  {"name": "release", "configurePreset": "release", "output": {"outputOnFailure": true}, "execution": {"jobs": 6}},
+  {"name": "debug", "configurePreset": "debug", "output": {"outputOnFailure": true}, "execution": {"jobs": 6}},
+  {"name": "sanitizer", "configurePreset": "sanitizer", "output": {"outputOnFailure": true}, "execution": {"jobs": 4}},
+  {"name": "wasm", "configurePreset": "wasm", "output": {"outputOnFailure": true}, "execution": {"jobs": 6}}
+ ]}

@@ -1,0 +1,18 @@
+{
+  "parameter": [
+    {"id": "neural_fast_share", "value": 0.24, "unit": "1", "min": 0.1, "max": 0.4, "label": "Estimate", "source": ["STR-01", "STR-03"], "reason": "Calibrated to V-06."},
+    {"id": "neural_fast_tau_weeks", "value": 8, "unit": "weeks", "min": 3, "max": 20, "label": "Estimate", "source": ["STR-01", "STR-03"], "reason": "Calibrated to V-06."},
+    {"id": "neural_slow_share", "value": 0.27, "unit": "1", "min": 0.1, "max": 0.5, "label": "Estimate", "source": ["STR-01"], "reason": "Calibrated to V-06."},
+    {"id": "neural_slow_tau_weeks", "value": 45, "unit": "weeks", "min": 20, "max": 100, "label": "Estimate", "source": ["STR-01"], "reason": "Calibrated to V-06."},
+    {"id": "neural_fast_loss_tau_weeks", "value": 20, "unit": "weeks", "min": 5, "max": 60, "label": "Assumption", "source": ["DET-01"], "reason": "DET-01 reports SMD, not percent per week."},
+    {"id": "neural_slow_loss_tau_weeks", "value": 104, "unit": "weeks", "min": 30, "max": 300, "label": "Assumption", "source": ["DET-01"], "reason": "Long-held skill fades more slowly."},
+    {"id": "neural_volume_bonus", "value": 0.15, "unit": "1", "min": 0, "max": 0.4, "label": "Estimate", "source": ["HYP-01"], "reason": "Volume raises strength with quickly diminishing returns; the size is our estimate."},
+    {"id": "neural_volume_ref_sets", "value": 3, "unit": "sets/week", "min": 1, "max": 8, "label": "Estimate", "source": ["HYP-01"], "reason": "Point where returns start to run out."},
+    {"id": "neural_full_load", "value": 0.8, "unit": "1RM", "min": 0.7, "max": 0.9, "label": "Estimate", "source": ["HYP-05", "HYP-06"], "reason": "Heavy loads are better for 1RM."},
+    {"id": "neural_low_load", "value": 0.6, "unit": "1RM", "min": 0.4, "max": 0.7, "label": "Estimate", "source": ["HYP-06"], "reason": "Light-load limit in HYP-06."},
+    {"id": "neural_light_load_factor", "value": 0.7, "unit": "1", "min": 0.3, "max": 1, "label": "Estimate", "source": ["HYP-06"], "reason": "The direction is supported; the size is our estimate."},
+    {"id": "strength_base_cv", "value": 0.15, "unit": "1", "min": 0, "max": 0.3, "label": "Assumption", "source": ["ANT-05"], "reason": "Width of the strength-talent spread."},
+    {"id": "strength_upper_female", "value": 0.94, "unit": "1", "min": 0.8, "max": 1.05, "label": "Estimate", "source": ["ANT-01"], "reason": "Muscle difference between men and women: 40% in the upper body and 33% in the lower body."},
+    {"id": "strength_lower_female", "value": 1.05, "unit": "1", "min": 0.95, "max": 1.2, "label": "Estimate", "source": ["ANT-01"], "reason": "Counterpart of the upper-body number."}
+  ]
+}

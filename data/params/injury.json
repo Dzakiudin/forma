@@ -1,0 +1,14 @@
+{
+  "parameter": [
+    {"id": "injury_light_per_1000_hours", "value": 0.62, "unit": "injuries/1000 h", "min": 0.24, "max": 1.0, "label": "Estimate", "source": ["INJ-01"], "reason": "Midpoint of the bodybuilding range 0.24-1."},
+    {"id": "injury_heavy_per_1000_hours", "value": 2.7, "unit": "injuries/1000 h", "min": 1.0, "max": 4.4, "label": "Estimate", "source": ["INJ-02"], "reason": "Midpoint of the powerlifting range 1.0-4.4."},
+    {"id": "injury_light_load", "value": 0.7, "unit": "1RM", "min": 0.5, "max": 0.8, "label": "Assumption", "source": [], "reason": "Average session load treated as bodybuilding style."},
+    {"id": "injury_heavy_load", "value": 0.88, "unit": "1RM", "min": 0.8, "max": 0.95, "label": "Assumption", "source": [], "reason": "Average session load treated as powerlifting style."},
+    {"id": "injury_min_factor", "value": 0.5, "unit": "1", "min": 0.2, "max": 1, "label": "Assumption", "source": ["INJ-02"], "reason": "Risk factors are almost unknown, so the shift is bounded."},
+    {"id": "injury_max_factor", "value": 2.0, "unit": "1", "min": 1, "max": 4, "label": "Assumption", "source": ["INJ-02"], "reason": "Risk factors are almost unknown, so the shift is bounded."},
+    {"id": "injury_fatigue_weight", "value": 2.0, "unit": "1", "min": 0, "max": 5, "label": "Assumption", "source": ["INJ-02"], "reason": "Effect of muscle fatigue on the chance."},
+    {"id": "injury_spike_weight", "value": 0.5, "unit": "1", "min": 0, "max": 2, "label": "Assumption", "source": ["INJ-02"], "reason": "Effect of unfamiliar lifts or volume; not an ACWR ratio."},
+    {"id": "injury_ref_fatigue", "value": 0.05, "unit": "1", "min": 0, "max": 0.2, "label": "Assumption", "source": ["INJ-02"], "reason": "Usual fatigue in people who train regularly; the risk factor is 1 at this point."},
+    {"id": "injury_ref_familiarity", "value": 0.7, "unit": "1", "min": 0.3, "max": 1, "label": "Assumption", "source": ["INJ-02"], "reason": "Usual familiarity in people who train regularly; the risk factor is 1 at this point."}
+  ]
+}

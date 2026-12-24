@@ -1,0 +1,10 @@
+{
+  "name": "forma-lab",
+  "private": true,
+  "type": "module",
+  "description": "FORMA Lab: training physiology experiments that run in the browser",
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "three": "0.188.0"
+  }
+}
