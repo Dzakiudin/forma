@@ -22,12 +22,13 @@ The person is not drawn from a table of game stats. They trained for two simulat
 | Turn the camera | Right mouse button | Right stick |
 | Fresh start | N | |
 | Blind test | T | Menu |
+| Quit (outside the editor) | Esc | |
 
 Go down until the hips are below the knees, then turn around at once. Pausing at the bottom costs strength. Failing is safe: the safeties take the bar.
 
 ## The blind test
 
-Press T. The weight is hidden and you do eight short sets. After each of the first four you say whether it was light or heavy. Then you compare two pairs of sets: in one pair the body proportions differ, in the other nothing changes. The answers stay on your computer in `Saved/BlindTest`.
+Press T. The weight is hidden and you do eight short sets. After each of the first four you say whether it was light or heavy. Then you compare two pairs of sets: in one pair the body proportions differ, in the other nothing changes. The answers stay on your computer. At the end, press O to open their folder.
 
 The prototype passes its [gate](../docs/06-ROADMAP.md#gates) when eight of ten people can tell light from heavy and notice the different body. **Nobody has done this test yet.**
 

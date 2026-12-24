@@ -139,7 +139,7 @@ void ALiftPawn::Labels()
 	Hud->Load = bTest ? TEXT("Hidden weight") : Weight(Kg);
 	Hud->Person = FString::Printf(TEXT("%.0f cm, %.0f kg, two years of training, %s"), Figure.Height, Figure.Weight, bTest ? TEXT("body not shown") : Bodies[Body].Name);
 	Hud->Options = bTest ? FString::Printf(TEXT("Do up to %d repetitions, then answer.\nEsc: leave the test"), TestRepetitions)
-		: FString::Printf(TEXT("Left, Right: weight     1 2 3: body\nB: balance help %s     V: brace help %s     M: camera movement %s\nN: fresh start     T: blind test"), bHelpBalance ? On : Off, bHelpBrace ? On : Off, bCalm ? Off : On);
+		: FString::Printf(TEXT("Left, Right: weight     1 2 3: body\nB: balance help %s     V: brace help %s     M: camera movement %s\nN: fresh start     T: blind test     Esc: quit"), bHelpBalance ? On : Off, bHelpBrace ? On : Off, bCalm ? Off : On);
 	Hud->Footer = TEXT("A model of an average trained adult with known limits. Not training or medical advice.");
 	Hud->Progress = bTest ? FString::Printf(TEXT("Blind test, set %d of %d"), Trial + 1, Test.Num()) : FString();
 	FString Board = TEXT("SQUAT\n");
@@ -237,6 +237,8 @@ void ALiftPawn::Tick(float Seconds)
 
 	forma::LiftInput In;
 	if (DemoName.IsEmpty() || Stage == EStage::Question) Read(In, Seconds); else Demo(In);
+	// Inside the editor, Escape already stops the game.
+	if (Trial < 0 && (Stage == EStage::Ready || Stage == EStage::Card) && Pressed({EKeys::Escape}) && GetWorld()->WorldType == EWorldType::Game) { FPlatformMisc::RequestExit(false); return; }
 	const bool bRack = Pressed({EKeys::R, EKeys::Gamepad_FaceButton_Right}) || bRackAsked;
 
 	if (Stage == EStage::Ready || Stage == EStage::Lifting)
@@ -294,7 +296,8 @@ void ALiftPawn::Tick(float Seconds)
 	}
 	else if (Stage == EStage::Card && StageTime > 0.6f)
 	{
-		if (Pressed({EKeys::Enter, EKeys::SpaceBar, EKeys::S, EKeys::Gamepad_FaceButton_Bottom})) { Hud->bCard = false; Hud->bHints = true; Prepare(Kg, false); }
+		if (bTestDone && Pressed({EKeys::O})) FPlatformProcess::ExploreFolder(*FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("BlindTest")));
+		if (Pressed({EKeys::Enter, EKeys::SpaceBar, EKeys::S, EKeys::Gamepad_FaceButton_Bottom})) { bTestDone = false; Hud->bCard = false; Hud->bHints = true; Prepare(Kg, false); }
 	}
 	else if (Stage == EStage::Question && StageTime > 0.4f)
 	{
@@ -433,7 +436,8 @@ void ALiftPawn::Answer(int32 Choice)
 	Prepare(100, false);
 	Stage = EStage::Card; StageTime = 0; Hud->bCard = true; Hud->bHints = false; Hud->Speeds.Reset();
 	Hud->Title = FString::Printf(TEXT("%d of 4 weights, %d of 2 bodies"), Weights, Shapes);
-	Hud->Detail = TEXT("Light sets used 50% of this person's maximum, heavy sets 88%. In one body pair the thighs and back had different lengths; the other pair was the same body twice.\n\nThe answers are saved only on this computer, in Saved/BlindTest.");
+	Hud->Detail = TEXT("Light sets used 50% of this person's maximum, heavy sets 88%. In one body pair the thighs and back had different lengths; the other pair was the same body twice.\n\nThe answers are saved only on this computer. Press O to open the folder.");
+	bTestDone = true;
 	Hud->Question = TEXT("Enter: back to the gym");
 }
 

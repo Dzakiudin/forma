@@ -63,7 +63,7 @@ private:
 	EStage Stage = EStage::Ready;
 	double Kg = 100, Behind = 0, FallHeight = 0, FallSpeed = 0, Bottom = 0;
 	int32 Body = 0, Sets = 0, SetSeed = 1;
-	bool bHelpBalance = true, bHelpBrace = false, bCalm = false, bSeenHeavy = false, bRackAsked = false, bWasBraced = false;
+	bool bHelpBalance = true, bHelpBrace = false, bCalm = false, bSeenHeavy = false, bRackAsked = false, bWasBraced = false, bTestDone = false;
 	float Breath = 0.3f, BreathPhase = 0, Exertion = 0, Tremor = 0, Clock = 0, StageTime = 0, Orbit = 0, OrbitGoal = 0, LastSpeed = 0;
 	TArray<FString> Lines;
 
